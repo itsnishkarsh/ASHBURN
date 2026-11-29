@@ -1,0 +1,14 @@
+# Build directories and compiled binaries
+build/
+out/
+*.exe
+*.dll
+*.lib
+*.obj
+*.pdb
+
+# Visual Studio & VS Code local state
+.vs/
+.vscode/
+*.user
+*.suo

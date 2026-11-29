@@ -1,0 +1,95 @@
+cmake_minimum_required(VERSION 3.24)
+
+project(ASHBURN
+    VERSION 0.0.1
+    LANGUAGES C CXX
+)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+# SDL3 configuration
+set(SDL_SHARED ON CACHE BOOL "" FORCE)
+set(SDL_STATIC OFF CACHE BOOL "" FORCE)
+set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
+set(SDL_TESTS OFF CACHE BOOL "" FORCE)
+set(SDL_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(SDL_INSTALL OFF CACHE BOOL "" FORCE)
+
+include(FetchContent)
+
+FetchContent_Declare(
+    SDL3
+    GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
+    GIT_TAG release-3.2.0
+    GIT_SHALLOW TRUE
+)
+
+FetchContent_MakeAvailable(SDL3)
+
+# GLAD OpenGL loader (compiled separately so MSVC /W4 doesn't warn on generated C code)
+add_library(glad STATIC
+    External/glad/src/gl.c
+)
+
+target_include_directories(glad
+    PUBLIC
+    External/glad/include
+)
+
+# ASHBURN executable
+add_executable(ASHBURN
+    Engine/Core/main.cpp
+    Engine/Renderer/Renderer.cpp
+    Engine/Renderer/Camera.cpp
+    Engine/Renderer/Shader.cpp
+    Engine/Renderer/Mesh.cpp
+)
+
+target_include_directories(ASHBURN
+    PRIVATE
+    Engine
+)
+
+target_link_libraries(ASHBURN
+    PRIVATE
+    SDL3::SDL3
+    glad
+    glm::glm
+    opengl32
+)
+
+FetchContent_Declare(
+    glm
+    GIT_REPOSITORY https://github.com/g-truc/glm.git
+    GIT_TAG 1.0.1
+    GIT_SHALLOW TRUE
+)
+
+FetchContent_MakeAvailable(glm)
+
+if(MSVC)
+    target_compile_options(ASHBURN PRIVATE /W4 /permissive-)
+endif()
+
+# Post-build: Copy SDL3 runtime DLL and Assets folder next to ASHBURN.exe
+if(WIN32)
+    add_custom_command(
+        TARGET ASHBURN POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "$<TARGET_FILE:SDL3::SDL3>"
+            "$<TARGET_FILE_DIR:ASHBURN>"
+        VERBATIM
+    )
+endif()
+
+add_custom_command(
+    TARGET ASHBURN POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        "${CMAKE_SOURCE_DIR}/Assets"
+        "$<TARGET_FILE_DIR:ASHBURN>/Assets"
+    VERBATIM
+)
+
+message(STATUS "ASHBURN configuration complete!")
