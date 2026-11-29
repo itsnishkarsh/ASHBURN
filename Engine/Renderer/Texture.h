@@ -14,6 +14,7 @@ namespace Ashburn
         Texture& operator=(const Texture&) = delete;
 
         bool LoadFromFile(const std::string& filepath, bool flipVertically = true);
+        bool CreateWhite();
         void Bind(unsigned int slot = 0) const;
         void Unbind() const;
         void Destroy();

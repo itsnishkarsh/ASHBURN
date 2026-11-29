@@ -4,7 +4,7 @@
 #include "Renderer/Mesh.h"
 #include "Renderer/Shader.h"
 #include "Renderer/Texture.h"
-#include "Renderer/Transform.h"
+#include "Scene/Scene.h"
 
 namespace Ashburn
 {
@@ -21,19 +21,22 @@ namespace Ashburn
         void EndFrame();
         void Shutdown();
 
+        Scene& GetScene() { return m_Scene; }
+
     private:
         Shader m_LitShader;
         Shader m_LightOrbShader;
 
-        Mesh m_TeapotMesh;
         Mesh m_CubeMesh;
         Mesh m_GroundMesh;
+        Mesh m_TeapotMesh;
         Mesh m_LightOrbMesh;
 
+        Texture m_WhiteTexture;
         Texture m_CrateTexture;
         Texture m_FloorTexture;
 
-        Transform m_TeapotTransform;
+        Scene m_Scene;
 
         bool m_Initialized = false;
         float m_AspectRatio = 1280.0f / 720.0f;
