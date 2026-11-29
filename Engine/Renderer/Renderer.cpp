@@ -56,30 +56,13 @@ namespace Ashburn
         m_TeapotMesh = Mesh::LoadFromOBJ("Assets/Models/teapot.obj", glm::vec3(1.0f));
         m_LightOrbMesh = Mesh::CreateCube(glm::vec3(1.0f));
 
-        // --- Build Initial Dojo Arena Scene ---
+        // --- Arena Environment Entities ---
         Entity& floor = m_Scene.CreateEntity("DojoFloor");
         floor.EntityTransform.Position = glm::vec3(0.0f, -1.0f, 0.0f);
         floor.EntityMesh = &m_GroundMesh;
         floor.EntityTexture = &m_FloorTexture;
         floor.TintColor = glm::vec3(0.85f, 0.85f, 0.85f);
 
-        // Fighter 1 (Left - Shadow Silhouette)
-        Entity& fighter1 = m_Scene.CreateEntity("Fighter1");
-        fighter1.EntityTransform.Position = glm::vec3(-1.6f, -0.1f, 0.0f);
-        fighter1.EntityTransform.Scale = glm::vec3(0.7f, 1.8f, 0.5f);
-        fighter1.EntityMesh = &m_CubeMesh;
-        fighter1.EntityTexture = &m_WhiteTexture;
-        fighter1.TintColor = glm::vec3(0.12f, 0.12f, 0.15f);
-
-        // Fighter 2 (Right - Crimson Shadow Opponent)
-        Entity& fighter2 = m_Scene.CreateEntity("Fighter2");
-        fighter2.EntityTransform.Position = glm::vec3(1.6f, -0.1f, 0.0f);
-        fighter2.EntityTransform.Scale = glm::vec3(0.7f, 1.8f, 0.5f);
-        fighter2.EntityMesh = &m_CubeMesh;
-        fighter2.EntityTexture = &m_WhiteTexture;
-        fighter2.TintColor = glm::vec3(0.28f, 0.08f, 0.08f);
-
-        // Background Dojo Shrine Prop
         Entity& shrineProp = m_Scene.CreateEntity("ShrineTeapot");
         shrineProp.EntityTransform.Position = glm::vec3(0.0f, -1.0f, -3.5f);
         shrineProp.EntityTransform.Scale = glm::vec3(0.45f);
@@ -87,6 +70,11 @@ namespace Ashburn
         shrineProp.EntityTexture = &m_WhiteTexture;
         shrineProp.TintColor = glm::vec3(0.82f, 0.65f, 0.35f);
 
+        // --- Initialize Articulated Fighters ---
+        m_Player.Initialize("Player", glm::vec3(-1.5f, -1.0f, 0.0f), 1, glm::vec3(0.11f, 0.11f, 0.14f));
+        m_Opponent.Initialize("Opponent", glm::vec3(1.5f, -1.0f, 0.0f), -1, glm::vec3(0.28f, 0.07f, 0.08f));
+
+        m_LastFrameTime = static_cast<float>(SDL_GetTicks()) * 0.001f;
         m_Initialized = true;
         return true;
     }
@@ -104,9 +92,81 @@ namespace Ashburn
 
     void Renderer::BeginFrame()
     {
-        // Warm sunset dojo backdrop so dark shadow silhouettes stand out sharply
         glClearColor(0.55f, 0.32f, 0.20f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    }
+
+    void Renderer::Update(float deltaTime)
+    {
+        float timeSeconds = static_cast<float>(SDL_GetTicks()) * 0.001f;
+
+        // Read direct keyboard controls for Player combat (Arrow keys + J / K / L)
+        const bool* keys = SDL_GetKeyboardState(nullptr);
+        float moveDir = 0.0f;
+        if (keys[SDL_SCANCODE_LEFT])  moveDir -= 1.0f;
+        if (keys[SDL_SCANCODE_RIGHT]) moveDir += 1.0f;
+
+        m_Player.SetBlocking(keys[SDL_SCANCODE_L]);
+        m_Player.Move(moveDir, deltaTime);
+
+        if (keys[SDL_SCANCODE_J]) m_Player.TriggerPunch();
+        if (keys[SDL_SCANCODE_K]) m_Player.TriggerKick();
+
+        // Simple sparring AI for Opponent (advances into range and alternates strikes)
+        m_AITimer += deltaTime;
+        float dist = m_Player.GetPosition().x - m_Opponent.GetPosition().x;
+        float absDist = std::abs(dist);
+
+        if (absDist > 1.35f)
+        {
+            m_Opponent.Move((dist > 0.0f) ? 0.65f : -0.65f, deltaTime);
+        }
+        else
+        {
+            m_Opponent.Move(0.0f, deltaTime);
+            if (m_AITimer >= 1.6f)
+            {
+                m_AITimer = 0.0f;
+                if (static_cast<int>(timeSeconds) % 2 == 0)
+                {
+                    m_Opponent.TriggerPunch();
+                }
+                else
+                {
+                    m_Opponent.TriggerKick();
+                }
+            }
+        }
+
+        m_Player.Update(deltaTime, timeSeconds, m_Opponent.GetPosition().x);
+        m_Opponent.Update(deltaTime, timeSeconds, m_Player.GetPosition().x);
+
+        // --- Hitbox Detection ---
+        if (m_Player.IsStrikeActive())
+        {
+            glm::vec3 strikePos = m_Player.GetActiveStrikeWorldPos();
+            glm::vec3 targetCenter = m_Opponent.GetPosition() + glm::vec3(0.0f, 1.0f, 0.0f);
+            if (glm::distance(strikePos, targetCenter) < 0.85f)
+            {
+                m_Player.MarkAttackLanded();
+                float damage = (m_Player.GetState() == FighterState::Kick) ? 14.0f : 9.0f;
+                m_Opponent.TakeHit(damage, static_cast<float>(m_Player.GetFacing()));
+                std::cout << "[Combat] Player hit Opponent! Opponent HP: " << m_Opponent.GetHealth() << "\n";
+            }
+        }
+
+        if (m_Opponent.IsStrikeActive())
+        {
+            glm::vec3 strikePos = m_Opponent.GetActiveStrikeWorldPos();
+            glm::vec3 targetCenter = m_Player.GetPosition() + glm::vec3(0.0f, 1.0f, 0.0f);
+            if (glm::distance(strikePos, targetCenter) < 0.85f)
+            {
+                m_Opponent.MarkAttackLanded();
+                float damage = (m_Opponent.GetState() == FighterState::Kick) ? 14.0f : 9.0f;
+                m_Player.TakeHit(damage, static_cast<float>(m_Opponent.GetFacing()));
+                std::cout << "[Combat] Opponent hit Player! Player HP: " << m_Player.GetHealth() << "\n";
+            }
+        }
     }
 
     void Renderer::Draw(const Camera& camera)
@@ -116,19 +176,12 @@ namespace Ashburn
             return;
         }
 
-        float timeSeconds = static_cast<float>(SDL_GetTicks()) * 0.001f;
+        float currentTime = static_cast<float>(SDL_GetTicks()) * 0.001f;
+        float deltaTime = glm::clamp(currentTime - m_LastFrameTime, 0.0001f, 0.05f);
+        m_LastFrameTime = currentTime;
 
-        // Subtle idle breathing animation on both fighters
-        if (Entity* f1 = m_Scene.FindEntity("Fighter1"))
-        {
-            f1->EntityTransform.Scale.y = 1.8f + std::sin(timeSeconds * 4.0f) * 0.04f;
-        }
-        if (Entity* f2 = m_Scene.FindEntity("Fighter2"))
-        {
-            f2->EntityTransform.Scale.y = 1.8f + std::cos(timeSeconds * 4.0f) * 0.04f;
-        }
+        Update(deltaTime);
 
-        // Backlight positioned behind the fighters to create rim lighting
         glm::vec3 lightPos(0.0f, 2.8f, -2.5f);
         glm::vec3 lightColor(1.0f, 0.88f, 0.72f);
 
@@ -143,6 +196,7 @@ namespace Ashburn
         m_LitShader.SetVec3("uLightColor", lightColor);
         m_LitShader.SetVec3("uViewPos", camera.GetPosition());
 
+        // 1. Draw static arena entities
         for (const Entity& entity : m_Scene.GetEntities())
         {
             if (!entity.Visible || entity.EntityMesh == nullptr)
@@ -164,7 +218,11 @@ namespace Ashburn
             entity.EntityMesh->Draw();
         }
 
-        // Light source visual indicator
+        // 2. Draw articulated fighters
+        m_Player.Draw(m_LitShader, m_CubeMesh, m_WhiteTexture);
+        m_Opponent.Draw(m_LitShader, m_CubeMesh, m_WhiteTexture);
+
+        // 3. Draw backlight orb
         m_LightOrbShader.Bind();
         m_LightOrbShader.SetMat4("uView", view);
         m_LightOrbShader.SetMat4("uProjection", projection);

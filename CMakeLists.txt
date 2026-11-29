@@ -9,7 +9,6 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-# SDL3 configuration
 set(SDL_SHARED ON CACHE BOOL "" FORCE)
 set(SDL_STATIC OFF CACHE BOOL "" FORCE)
 set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
@@ -37,7 +36,6 @@ FetchContent_Declare(
 
 FetchContent_MakeAvailable(glm)
 
-# GLAD OpenGL loader
 add_library(glad STATIC
     External/glad/src/gl.c
 )
@@ -47,7 +45,6 @@ target_include_directories(glad
     External/glad/include
 )
 
-# ASHBURN executable
 add_executable(ASHBURN
     Engine/Core/main.cpp
     Engine/Renderer/Renderer.cpp
@@ -55,6 +52,7 @@ add_executable(ASHBURN
     Engine/Renderer/Shader.cpp
     Engine/Renderer/Mesh.cpp
     Engine/Renderer/Texture.cpp
+    Engine/Gameplay/Fighter.cpp
 )
 
 target_include_directories(ASHBURN
@@ -76,7 +74,6 @@ if(MSVC)
     target_compile_options(ASHBURN PRIVATE /W4 /permissive-)
 endif()
 
-# Post-build: Copy SDL3 runtime DLL and Assets folder next to ASHBURN.exe
 if(WIN32)
     add_custom_command(
         TARGET ASHBURN POST_BUILD
