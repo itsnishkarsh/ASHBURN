@@ -31,23 +31,27 @@ namespace Ashburn
         m_Facing = (facingDir >= 0) ? 1 : -1;
         m_BaseColor = baseColor;
         m_Health = m_MaxHealth;
+        m_RemnantEnergy = 40.0f;
         m_State = FighterState::Idle;
         m_StateTimer = 0.0f;
+        m_VelocityX = 0.0f;
+        m_EchoTimer = 0.0f;
         m_CurrentPose = GetTargetPose(0.0f);
     }
 
     void Fighter::Move(float direction, float deltaTime)
     {
-        if (m_State == FighterState::Punch || m_State == FighterState::Kick || m_State == FighterState::HitStun)
+        if (m_State == FighterState::Punch || m_State == FighterState::Kick ||
+            m_State == FighterState::RemnantEcho || m_State == FighterState::HitStun)
         {
             return;
         }
 
         if (std::abs(direction) > 0.01f)
         {
-            float moveSpeed = 3.2f;
+            float moveSpeed = 3.4f;
             m_Position.x += direction * moveSpeed * deltaTime;
-            m_Position.x = glm::clamp(m_Position.x, -5.5f, 5.5f);
+            m_Position.x = glm::clamp(m_Position.x, -5.8f, 5.8f);
 
             bool movingTowardEnemy = (direction * static_cast<float>(m_Facing)) > 0.0f;
             m_State = movingTowardEnemy ? FighterState::MoveForward : FighterState::MoveBackward;
@@ -80,9 +84,35 @@ namespace Ashburn
         }
     }
 
+    void Fighter::TriggerRemnantEcho()
+    {
+        if (m_RemnantEnergy < 50.0f)
+        {
+            return;
+        }
+
+        if (m_State == FighterState::Idle || m_State == FighterState::MoveForward || m_State == FighterState::MoveBackward)
+        {
+            m_RemnantEnergy -= 50.0f;
+            m_State = FighterState::RemnantEcho;
+            m_StateTimer = 0.0f;
+            m_StrikeActive = false;
+            m_HasHitThisAttack = false;
+
+            // Leave a spectral memory imprint at the launch point
+            m_EchoOriginPos = m_Position;
+            m_EchoPose = m_CurrentPose;
+            m_EchoTimer = 0.45f;
+
+            // Surge forward in a Remnant dash
+            m_VelocityX = static_cast<float>(m_Facing) * 9.5f;
+        }
+    }
+
     void Fighter::SetBlocking(bool blocking)
     {
-        if (m_State == FighterState::Punch || m_State == FighterState::Kick || m_State == FighterState::HitStun)
+        if (m_State == FighterState::Punch || m_State == FighterState::Kick ||
+            m_State == FighterState::RemnantEcho || m_State == FighterState::HitStun)
         {
             return;
         }
@@ -97,14 +127,19 @@ namespace Ashburn
         }
     }
 
+    void Fighter::GainRemnant(float amount)
+    {
+        m_RemnantEnergy = glm::clamp(m_RemnantEnergy + amount, 0.0f, m_MaxRemnant);
+    }
+
     void Fighter::TakeHit(float damage, float knockbackDir)
     {
         if (m_State == FighterState::Block)
         {
-            // Blocked attacks deal 20% chip damage and light pushback
             m_Health = std::max(0.0f, m_Health - damage * 0.2f);
             m_VelocityX = knockbackDir * 2.5f;
             m_HitFlashTimer = 0.08f;
+            GainRemnant(8.0f);
             return;
         }
 
@@ -112,8 +147,9 @@ namespace Ashburn
         m_State = FighterState::HitStun;
         m_StateTimer = 0.0f;
         m_StrikeActive = false;
-        m_VelocityX = knockbackDir * 5.0f;
+        m_VelocityX = knockbackDir * 5.2f;
         m_HitFlashTimer = 0.16f;
+        GainRemnant(12.0f);
     }
 
     void Fighter::Update(float deltaTime, float timeSeconds, float opponentX)
@@ -123,16 +159,19 @@ namespace Ashburn
             m_HitFlashTimer = std::max(0.0f, m_HitFlashTimer - deltaTime);
         }
 
-        // Apply knockback decay
+        if (m_EchoTimer > 0.0f)
+        {
+            m_EchoTimer = std::max(0.0f, m_EchoTimer - deltaTime);
+        }
+
         if (std::abs(m_VelocityX) > 0.01f)
         {
             m_Position.x += m_VelocityX * deltaTime;
-            m_Position.x = glm::clamp(m_Position.x, -5.5f, 5.5f);
+            m_Position.x = glm::clamp(m_Position.x, -5.8f, 5.8f);
             m_VelocityX *= std::pow(0.001f, deltaTime);
         }
 
-        // Always face the opponent when not mid-attack
-        if (m_State != FighterState::Punch && m_State != FighterState::Kick)
+        if (m_State != FighterState::Punch && m_State != FighterState::Kick && m_State != FighterState::RemnantEcho)
         {
             m_Facing = (opponentX >= m_Position.x) ? 1 : -1;
         }
@@ -141,9 +180,8 @@ namespace Ashburn
 
         if (m_State == FighterState::Punch)
         {
-            // Active hit window between 0.12s and 0.26s; total duration 0.40s
-            m_StrikeActive = (m_StateTimer >= 0.12f && m_StateTimer <= 0.26f);
-            if (m_StateTimer >= 0.40f)
+            m_StrikeActive = (m_StateTimer >= 0.11f && m_StateTimer <= 0.25f);
+            if (m_StateTimer >= 0.38f)
             {
                 m_State = FighterState::Idle;
                 m_StrikeActive = false;
@@ -151,9 +189,17 @@ namespace Ashburn
         }
         else if (m_State == FighterState::Kick)
         {
-            // Active hit window between 0.16s and 0.34s; total duration 0.52s
-            m_StrikeActive = (m_StateTimer >= 0.16f && m_StateTimer <= 0.34f);
-            if (m_StateTimer >= 0.52f)
+            m_StrikeActive = (m_StateTimer >= 0.15f && m_StateTimer <= 0.33f);
+            if (m_StateTimer >= 0.50f)
+            {
+                m_State = FighterState::Idle;
+                m_StrikeActive = false;
+            }
+        }
+        else if (m_State == FighterState::RemnantEcho)
+        {
+            m_StrikeActive = (m_StateTimer >= 0.08f && m_StateTimer <= 0.32f);
+            if (m_StateTimer >= 0.48f)
             {
                 m_State = FighterState::Idle;
                 m_StrikeActive = false;
@@ -172,21 +218,19 @@ namespace Ashburn
             m_StrikeActive = false;
         }
 
-        // Smoothly blend toward target martial arts pose
         FighterPose target = GetTargetPose(timeSeconds);
-        float blendSpeed = (m_State == FighterState::Punch || m_State == FighterState::Kick) ? 22.0f : 12.0f;
+        float blendSpeed = (m_State == FighterState::Punch || m_State == FighterState::Kick || m_State == FighterState::RemnantEcho) ? 24.0f : 12.0f;
         float t = glm::clamp(blendSpeed * deltaTime, 0.0f, 1.0f);
         m_CurrentPose = LerpPose(m_CurrentPose, target, t);
 
-        // Compute world-space strike point for active hitbox detection
         float dir = static_cast<float>(m_Facing);
-        if (m_State == FighterState::Punch)
+        if (m_State == FighterState::Punch || m_State == FighterState::RemnantEcho)
         {
-            m_ActiveStrikeWorldPos = m_Position + glm::vec3(dir * 0.95f, 1.35f, 0.0f);
+            m_ActiveStrikeWorldPos = m_Position + glm::vec3(dir * 1.0f, 1.35f, 0.0f);
         }
         else if (m_State == FighterState::Kick)
         {
-            m_ActiveStrikeWorldPos = m_Position + glm::vec3(dir * 1.15f, 0.95f, 0.0f);
+            m_ActiveStrikeWorldPos = m_Position + glm::vec3(dir * 1.18f, 0.95f, 0.0f);
         }
     }
 
@@ -194,65 +238,81 @@ namespace Ashburn
     {
         whiteTex.Bind(0);
 
-        // Flash bright crimson/white briefly when hit
-        glm::vec3 activeTint = (m_HitFlashTimer > 0.0f)
-            ? glm::vec3(0.95f, 0.25f, 0.20f)
-            : m_BaseColor;
+        // Draw spectral afterimage echo if channeling a Remnant
+        if (m_EchoTimer > 0.0f)
+        {
+            glm::vec3 echoColor = glm::vec3(0.85f, 0.68f, 0.32f) * (m_EchoTimer / 0.45f);
+            RenderRig(shader, partMesh, m_EchoOriginPos, m_EchoPose, echoColor);
+        }
 
-        shader.SetVec3("uTintColor", activeTint);
+        glm::vec3 activeTint = m_BaseColor;
+        if (m_HitFlashTimer > 0.0f)
+        {
+            activeTint = glm::vec3(0.95f, 0.25f, 0.20f);
+        }
+        else if (m_State == FighterState::RemnantEcho)
+        {
+            activeTint = glm::vec3(0.95f, 0.78f, 0.38f);
+        }
 
-        // Root matrix flips X cleanly based on m_Facing (+1 right, -1 left)
-        glm::mat4 root = glm::translate(glm::mat4(1.0f), m_Position);
+        RenderRig(shader, partMesh, m_Position, m_CurrentPose, activeTint);
+    }
+
+    void Fighter::RenderRig(Shader& shader, const Mesh& partMesh, const glm::vec3& rootPos, const FighterPose& pose, const glm::vec3& color) const
+    {
+        shader.SetVec3("uTintColor", color);
+
+        glm::mat4 root = glm::translate(glm::mat4(1.0f), rootPos);
         root = glm::scale(root, glm::vec3(static_cast<float>(m_Facing), 1.0f, 1.0f));
 
-        // Pelvis / Hip Hub (0.85m above ground)
+        // Pelvis
         glm::mat4 pelvisJoint = root * MakeJoint(glm::vec3(0.0f, 0.85f, 0.0f), 0.0f);
         shader.SetMat4("uModel", pelvisJoint * MakeTransform(glm::vec3(0.0f, 0.0f, 0.0f), 0.0f, glm::vec3(0.34f, 0.18f, 0.26f)));
         partMesh.Draw();
 
         // Torso
-        glm::mat4 torsoJoint = pelvisJoint * MakeJoint(glm::vec3(0.0f, 0.08f, 0.0f), m_CurrentPose.TorsoLeanZ);
+        glm::mat4 torsoJoint = pelvisJoint * MakeJoint(glm::vec3(0.0f, 0.08f, 0.0f), pose.TorsoLeanZ);
         shader.SetMat4("uModel", torsoJoint * MakeTransform(glm::vec3(0.0f, 0.26f, 0.0f), 0.0f, glm::vec3(0.38f, 0.52f, 0.28f)));
         partMesh.Draw();
 
         // Head
-        glm::mat4 headJoint = torsoJoint * MakeJoint(glm::vec3(0.02f, 0.55f, 0.0f), m_CurrentPose.HeadTiltZ);
+        glm::mat4 headJoint = torsoJoint * MakeJoint(glm::vec3(0.02f, 0.55f, 0.0f), pose.HeadTiltZ);
         shader.SetMat4("uModel", headJoint * MakeTransform(glm::vec3(0.0f, 0.13f, 0.0f), 0.0f, glm::vec3(0.24f, 0.26f, 0.24f)));
         partMesh.Draw();
 
-        // Lead Arm (Front arm closer to camera Z = +0.18)
-        glm::mat4 leadShoulder = torsoJoint * MakeJoint(glm::vec3(0.06f, 0.45f, 0.18f), m_CurrentPose.LeadShoulderZ);
+        // Lead Arm
+        glm::mat4 leadShoulder = torsoJoint * MakeJoint(glm::vec3(0.06f, 0.45f, 0.18f), pose.LeadShoulderZ);
         shader.SetMat4("uModel", leadShoulder * MakeTransform(glm::vec3(0.0f, -0.16f, 0.0f), 0.0f, glm::vec3(0.13f, 0.32f, 0.13f)));
         partMesh.Draw();
 
-        glm::mat4 leadElbow = leadShoulder * MakeJoint(glm::vec3(0.0f, -0.32f, 0.0f), m_CurrentPose.LeadElbowZ);
+        glm::mat4 leadElbow = leadShoulder * MakeJoint(glm::vec3(0.0f, -0.32f, 0.0f), pose.LeadElbowZ);
         shader.SetMat4("uModel", leadElbow * MakeTransform(glm::vec3(0.0f, -0.16f, 0.0f), 0.0f, glm::vec3(0.11f, 0.32f, 0.11f)));
         partMesh.Draw();
 
-        // Rear Arm (Back arm Z = -0.18)
-        glm::mat4 rearShoulder = torsoJoint * MakeJoint(glm::vec3(-0.04f, 0.45f, -0.18f), m_CurrentPose.RearShoulderZ);
+        // Rear Arm
+        glm::mat4 rearShoulder = torsoJoint * MakeJoint(glm::vec3(-0.04f, 0.45f, -0.18f), pose.RearShoulderZ);
         shader.SetMat4("uModel", rearShoulder * MakeTransform(glm::vec3(0.0f, -0.16f, 0.0f), 0.0f, glm::vec3(0.13f, 0.32f, 0.13f)));
         partMesh.Draw();
 
-        glm::mat4 rearElbow = rearShoulder * MakeJoint(glm::vec3(0.0f, -0.32f, 0.0f), m_CurrentPose.RearElbowZ);
+        glm::mat4 rearElbow = rearShoulder * MakeJoint(glm::vec3(0.0f, -0.32f, 0.0f), pose.RearElbowZ);
         shader.SetMat4("uModel", rearElbow * MakeTransform(glm::vec3(0.0f, -0.16f, 0.0f), 0.0f, glm::vec3(0.11f, 0.32f, 0.11f)));
         partMesh.Draw();
 
-        // Lead Leg (Front leg Z = +0.10)
-        glm::mat4 leadHip = pelvisJoint * MakeJoint(glm::vec3(0.04f, -0.05f, 0.10f), m_CurrentPose.LeadHipZ);
+        // Lead Leg
+        glm::mat4 leadHip = pelvisJoint * MakeJoint(glm::vec3(0.04f, -0.05f, 0.10f), pose.LeadHipZ);
         shader.SetMat4("uModel", leadHip * MakeTransform(glm::vec3(0.0f, -0.20f, 0.0f), 0.0f, glm::vec3(0.16f, 0.40f, 0.16f)));
         partMesh.Draw();
 
-        glm::mat4 leadKnee = leadHip * MakeJoint(glm::vec3(0.0f, -0.40f, 0.0f), m_CurrentPose.LeadKneeZ);
+        glm::mat4 leadKnee = leadHip * MakeJoint(glm::vec3(0.0f, -0.40f, 0.0f), pose.LeadKneeZ);
         shader.SetMat4("uModel", leadKnee * MakeTransform(glm::vec3(0.0f, -0.20f, 0.0f), 0.0f, glm::vec3(0.13f, 0.40f, 0.13f)));
         partMesh.Draw();
 
-        // Rear Leg (Back leg Z = -0.10)
-        glm::mat4 rearHip = pelvisJoint * MakeJoint(glm::vec3(-0.04f, -0.05f, -0.10f), m_CurrentPose.RearHipZ);
+        // Rear Leg
+        glm::mat4 rearHip = pelvisJoint * MakeJoint(glm::vec3(-0.04f, -0.05f, -0.10f), pose.RearHipZ);
         shader.SetMat4("uModel", rearHip * MakeTransform(glm::vec3(0.0f, -0.20f, 0.0f), 0.0f, glm::vec3(0.16f, 0.40f, 0.16f)));
         partMesh.Draw();
 
-        glm::mat4 rearKnee = rearHip * MakeJoint(glm::vec3(0.0f, -0.40f, 0.0f), m_CurrentPose.RearKneeZ);
+        glm::mat4 rearKnee = rearHip * MakeJoint(glm::vec3(0.0f, -0.40f, 0.0f), pose.RearKneeZ);
         shader.SetMat4("uModel", rearKnee * MakeTransform(glm::vec3(0.0f, -0.20f, 0.0f), 0.0f, glm::vec3(0.13f, 0.40f, 0.13f)));
         partMesh.Draw();
     }
@@ -267,7 +327,6 @@ namespace Ashburn
         switch (m_State)
         {
         case FighterState::Idle:
-            // Classic martial arts fighting guard stance
             p.TorsoLeanZ = -8.0f + breathe * 2.0f;
             p.HeadTiltZ = 6.0f - breathe * 1.5f;
             p.LeadShoulderZ = 42.0f + breathe * 4.0f;
@@ -295,7 +354,6 @@ namespace Ashburn
             break;
 
         case FighterState::Punch:
-            // Snap jab / straight cross extension
             p.TorsoLeanZ = -22.0f;
             p.HeadTiltZ = 15.0f;
             p.LeadShoulderZ = 92.0f;
@@ -309,7 +367,6 @@ namespace Ashburn
             break;
 
         case FighterState::Kick:
-            // High roundhouse / side kick
             p.TorsoLeanZ = 24.0f;
             p.HeadTiltZ = -14.0f;
             p.LeadShoulderZ = 35.0f;
@@ -322,8 +379,21 @@ namespace Ashburn
             p.RearKneeZ = -15.0f;
             break;
 
+        case FighterState::RemnantEcho:
+            // Deep lunging palm/blade thrust channeling an ancient Concord technique
+            p.TorsoLeanZ = -34.0f;
+            p.HeadTiltZ = 24.0f;
+            p.LeadShoulderZ = 98.0f;
+            p.LeadElbowZ = 0.0f;
+            p.RearShoulderZ = -48.0f;
+            p.RearElbowZ = 20.0f;
+            p.LeadHipZ = 48.0f;
+            p.LeadKneeZ = -52.0f;
+            p.RearHipZ = -46.0f;
+            p.RearKneeZ = -10.0f;
+            break;
+
         case FighterState::Block:
-            // High double-forearm guard
             p.TorsoLeanZ = 6.0f;
             p.HeadTiltZ = -8.0f;
             p.LeadShoulderZ = 75.0f;
@@ -337,7 +407,6 @@ namespace Ashburn
             break;
 
         case FighterState::HitStun:
-            // Recoil backward on impact
             p.TorsoLeanZ = 32.0f;
             p.HeadTiltZ = 25.0f;
             p.LeadShoulderZ = -15.0f;

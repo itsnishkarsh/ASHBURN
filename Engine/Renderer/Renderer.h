@@ -2,6 +2,7 @@
 
 #include "Gameplay/Fighter.h"
 #include "Renderer/Camera.h"
+#include "Renderer/HudRenderer.h"
 #include "Renderer/Mesh.h"
 #include "Renderer/Shader.h"
 #include "Renderer/Texture.h"
@@ -23,30 +24,34 @@ namespace Ashburn
         void EndFrame();
         void Shutdown();
 
-        Scene& GetScene() { return m_Scene; }
-        Fighter& GetPlayer() { return m_Player; }
-        Fighter& GetOpponent() { return m_Opponent; }
-
     private:
         Shader m_LitShader;
         Shader m_LightOrbShader;
+        HudRenderer m_Hud;
 
         Mesh m_CubeMesh;
         Mesh m_GroundMesh;
-        Mesh m_TeapotMesh;
         Mesh m_LightOrbMesh;
 
         Texture m_WhiteTexture;
-        Texture m_CrateTexture;
         Texture m_FloorTexture;
 
         Scene m_Scene;
-        Fighter m_Player;
-        Fighter m_Opponent;
+        Fighter m_Witness;
+        Fighter m_Vaelis;
+
+        int m_ScreenWidth = 1280;
+        int m_ScreenHeight = 720;
+        float m_AspectRatio = 1280.0f / 720.0f;
 
         float m_LastFrameTime = 0.0f;
         float m_AITimer = 0.0f;
+        float m_HitStopTimer = 0.0f;
+        bool m_RoundOver = false;
         bool m_Initialized = false;
-        float m_AspectRatio = 1280.0f / 720.0f;
+
+        void ResetDuel();
+        void BuildGothicArena();
+        void DrawDuelHUD();
     };
 }

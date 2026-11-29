@@ -53,6 +53,7 @@ add_executable(ASHBURN
     Engine/Renderer/Mesh.cpp
     Engine/Renderer/Texture.cpp
     Engine/Gameplay/Fighter.cpp
+    Engine/Renderer/HudRenderer.cpp
 )
 
 target_include_directories(ASHBURN
