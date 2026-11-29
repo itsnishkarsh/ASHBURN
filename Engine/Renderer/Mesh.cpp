@@ -9,6 +9,7 @@ namespace Ashburn
     {
         Destroy();
     }
+
     Mesh::Mesh(Mesh&& other) noexcept
         : m_VAO(other.m_VAO)
         , m_VBO(other.m_VBO)
@@ -57,17 +58,21 @@ namespace Ashburn
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m_EBO);
         glBufferData(GL_ELEMENT_ARRAY_BUFFER, indices.size() * sizeof(unsigned int), indices.data(), GL_STATIC_DRAW);
 
-        // Position
+        // Position (location = 0)
         glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), reinterpret_cast<void*>(offsetof(Vertex, Position)));
         glEnableVertexAttribArray(0);
 
-        // Color
+        // Color (location = 1)
         glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), reinterpret_cast<void*>(offsetof(Vertex, Color)));
         glEnableVertexAttribArray(1);
 
-        // Normal
+        // Normal (location = 2)
         glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), reinterpret_cast<void*>(offsetof(Vertex, Normal)));
         glEnableVertexAttribArray(2);
+
+        // TexCoord (location = 3)
+        glVertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex), reinterpret_cast<void*>(offsetof(Vertex, TexCoord)));
+        glEnableVertexAttribArray(3);
 
         glBindVertexArray(0);
     }
@@ -106,52 +111,51 @@ namespace Ashburn
 
     Mesh Mesh::CreateCube(const glm::vec3& color)
     {
-        // 24 vertices (4 per face so each face has sharp flat normals)
         std::vector<Vertex> vertices = {
             // Front (+Z)
-            {{-0.5f, -0.5f,  0.5f}, color, { 0.0f,  0.0f,  1.0f}},
-            {{ 0.5f, -0.5f,  0.5f}, color, { 0.0f,  0.0f,  1.0f}},
-            {{ 0.5f,  0.5f,  0.5f}, color, { 0.0f,  0.0f,  1.0f}},
-            {{-0.5f,  0.5f,  0.5f}, color, { 0.0f,  0.0f,  1.0f}},
+            {{-0.5f, -0.5f,  0.5f}, color, { 0.0f,  0.0f,  1.0f}, {0.0f, 0.0f}},
+            {{ 0.5f, -0.5f,  0.5f}, color, { 0.0f,  0.0f,  1.0f}, {1.0f, 0.0f}},
+            {{ 0.5f,  0.5f,  0.5f}, color, { 0.0f,  0.0f,  1.0f}, {1.0f, 1.0f}},
+            {{-0.5f,  0.5f,  0.5f}, color, { 0.0f,  0.0f,  1.0f}, {0.0f, 1.0f}},
 
             // Back (-Z)
-            {{ 0.5f, -0.5f, -0.5f}, color, { 0.0f,  0.0f, -1.0f}},
-            {{-0.5f, -0.5f, -0.5f}, color, { 0.0f,  0.0f, -1.0f}},
-            {{-0.5f,  0.5f, -0.5f}, color, { 0.0f,  0.0f, -1.0f}},
-            {{ 0.5f,  0.5f, -0.5f}, color, { 0.0f,  0.0f, -1.0f}},
+            {{ 0.5f, -0.5f, -0.5f}, color, { 0.0f,  0.0f, -1.0f}, {0.0f, 0.0f}},
+            {{-0.5f, -0.5f, -0.5f}, color, { 0.0f,  0.0f, -1.0f}, {1.0f, 0.0f}},
+            {{-0.5f,  0.5f, -0.5f}, color, { 0.0f,  0.0f, -1.0f}, {1.0f, 1.0f}},
+            {{ 0.5f,  0.5f, -0.5f}, color, { 0.0f,  0.0f, -1.0f}, {0.0f, 1.0f}},
 
             // Left (-X)
-            {{-0.5f, -0.5f, -0.5f}, color, {-1.0f,  0.0f,  0.0f}},
-            {{-0.5f, -0.5f,  0.5f}, color, {-1.0f,  0.0f,  0.0f}},
-            {{-0.5f,  0.5f,  0.5f}, color, {-1.0f,  0.0f,  0.0f}},
-            {{-0.5f,  0.5f, -0.5f}, color, {-1.0f,  0.0f,  0.0f}},
+            {{-0.5f, -0.5f, -0.5f}, color, {-1.0f,  0.0f,  0.0f}, {0.0f, 0.0f}},
+            {{-0.5f, -0.5f,  0.5f}, color, {-1.0f,  0.0f,  0.0f}, {1.0f, 0.0f}},
+            {{-0.5f,  0.5f,  0.5f}, color, {-1.0f,  0.0f,  0.0f}, {1.0f, 1.0f}},
+            {{-0.5f,  0.5f, -0.5f}, color, {-1.0f,  0.0f,  0.0f}, {0.0f, 1.0f}},
 
             // Right (+X)
-            {{ 0.5f, -0.5f,  0.5f}, color, { 1.0f,  0.0f,  0.0f}},
-            {{ 0.5f, -0.5f, -0.5f}, color, { 1.0f,  0.0f,  0.0f}},
-            {{ 0.5f,  0.5f, -0.5f}, color, { 1.0f,  0.0f,  0.0f}},
-            {{ 0.5f,  0.5f,  0.5f}, color, { 1.0f,  0.0f,  0.0f}},
+            {{ 0.5f, -0.5f,  0.5f}, color, { 1.0f,  0.0f,  0.0f}, {0.0f, 0.0f}},
+            {{ 0.5f, -0.5f, -0.5f}, color, { 1.0f,  0.0f,  0.0f}, {1.0f, 0.0f}},
+            {{ 0.5f,  0.5f, -0.5f}, color, { 1.0f,  0.0f,  0.0f}, {1.0f, 1.0f}},
+            {{ 0.5f,  0.5f,  0.5f}, color, { 1.0f,  0.0f,  0.0f}, {0.0f, 1.0f}},
 
             // Top (+Y)
-            {{-0.5f,  0.5f,  0.5f}, color, { 0.0f,  1.0f,  0.0f}},
-            {{ 0.5f,  0.5f,  0.5f}, color, { 0.0f,  1.0f,  0.0f}},
-            {{ 0.5f,  0.5f, -0.5f}, color, { 0.0f,  1.0f,  0.0f}},
-            {{-0.5f,  0.5f, -0.5f}, color, { 0.0f,  1.0f,  0.0f}},
+            {{-0.5f,  0.5f,  0.5f}, color, { 0.0f,  1.0f,  0.0f}, {0.0f, 0.0f}},
+            {{ 0.5f,  0.5f,  0.5f}, color, { 0.0f,  1.0f,  0.0f}, {1.0f, 0.0f}},
+            {{ 0.5f,  0.5f, -0.5f}, color, { 0.0f,  1.0f,  0.0f}, {1.0f, 1.0f}},
+            {{-0.5f,  0.5f, -0.5f}, color, { 0.0f,  1.0f,  0.0f}, {0.0f, 1.0f}},
 
             // Bottom (-Y)
-            {{-0.5f, -0.5f, -0.5f}, color, { 0.0f, -1.0f,  0.0f}},
-            {{ 0.5f, -0.5f, -0.5f}, color, { 0.0f, -1.0f,  0.0f}},
-            {{ 0.5f, -0.5f,  0.5f}, color, { 0.0f, -1.0f,  0.0f}},
-            {{-0.5f, -0.5f,  0.5f}, color, { 0.0f, -1.0f,  0.0f}}
+            {{-0.5f, -0.5f, -0.5f}, color, { 0.0f, -1.0f,  0.0f}, {0.0f, 0.0f}},
+            {{ 0.5f, -0.5f, -0.5f}, color, { 0.0f, -1.0f,  0.0f}, {1.0f, 0.0f}},
+            {{ 0.5f, -0.5f,  0.5f}, color, { 0.0f, -1.0f,  0.0f}, {1.0f, 1.0f}},
+            {{-0.5f, -0.5f,  0.5f}, color, { 0.0f, -1.0f,  0.0f}, {0.0f, 1.0f}}
         };
 
         std::vector<unsigned int> indices = {
-             0,  1,  2,   2,  3,  0, // Front
-             4,  5,  6,   6,  7,  4, // Back
-             8,  9, 10,  10, 11,  8, // Left
-            12, 13, 14,  14, 15, 12, // Right
-            16, 17, 18,  18, 19, 16, // Top
-            20, 21, 22,  22, 23, 20  // Bottom
+             0,  1,  2,   2,  3,  0,
+             4,  5,  6,   6,  7,  4,
+             8,  9, 10,  10, 11,  8,
+            12, 13, 14,  14, 15, 12,
+            16, 17, 18,  18, 19, 16,
+            20, 21, 22,  22, 23, 20
         };
 
         Mesh mesh;
@@ -162,11 +166,12 @@ namespace Ashburn
     Mesh Mesh::CreatePlane(float size, const glm::vec3& color)
     {
         float half = size * 0.5f;
+        float uvTile = 6.0f;
         std::vector<Vertex> vertices = {
-            {{-half, 0.0f,  half}, color, {0.0f, 1.0f, 0.0f}},
-            {{ half, 0.0f,  half}, color, {0.0f, 1.0f, 0.0f}},
-            {{ half, 0.0f, -half}, color, {0.0f, 1.0f, 0.0f}},
-            {{-half, 0.0f, -half}, color, {0.0f, 1.0f, 0.0f}}
+            {{-half, 0.0f,  half}, color, {0.0f, 1.0f, 0.0f}, {0.0f,   0.0f}},
+            {{ half, 0.0f,  half}, color, {0.0f, 1.0f, 0.0f}, {uvTile, 0.0f}},
+            {{ half, 0.0f, -half}, color, {0.0f, 1.0f, 0.0f}, {uvTile, uvTile}},
+            {{-half, 0.0f, -half}, color, {0.0f, 1.0f, 0.0f}, {0.0f,   uvTile}}
         };
 
         std::vector<unsigned int> indices = {

@@ -28,7 +28,16 @@ FetchContent_Declare(
 
 FetchContent_MakeAvailable(SDL3)
 
-# GLAD OpenGL loader (compiled separately so MSVC /W4 doesn't warn on generated C code)
+FetchContent_Declare(
+    glm
+    GIT_REPOSITORY https://github.com/g-truc/glm.git
+    GIT_TAG 1.0.1
+    GIT_SHALLOW TRUE
+)
+
+FetchContent_MakeAvailable(glm)
+
+# GLAD OpenGL loader
 add_library(glad STATIC
     External/glad/src/gl.c
 )
@@ -45,11 +54,13 @@ add_executable(ASHBURN
     Engine/Renderer/Camera.cpp
     Engine/Renderer/Shader.cpp
     Engine/Renderer/Mesh.cpp
+    Engine/Renderer/Texture.cpp
 )
 
 target_include_directories(ASHBURN
     PRIVATE
     Engine
+    External/stb
 )
 
 target_link_libraries(ASHBURN
@@ -59,15 +70,6 @@ target_link_libraries(ASHBURN
     glm::glm
     opengl32
 )
-
-FetchContent_Declare(
-    glm
-    GIT_REPOSITORY https://github.com/g-truc/glm.git
-    GIT_TAG 1.0.1
-    GIT_SHALLOW TRUE
-)
-
-FetchContent_MakeAvailable(glm)
 
 if(MSVC)
     target_compile_options(ASHBURN PRIVATE /W4 /permissive-)

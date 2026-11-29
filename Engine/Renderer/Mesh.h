@@ -10,6 +10,7 @@ namespace Ashburn
         glm::vec3 Position;
         glm::vec3 Color;
         glm::vec3 Normal;
+        glm::vec2 TexCoord;
     };
 
     class Mesh
@@ -18,11 +19,9 @@ namespace Ashburn
         Mesh() = default;
         ~Mesh();
 
-        // Prevent accidental double-free of GPU buffers
         Mesh(const Mesh&) = delete;
         Mesh& operator=(const Mesh&) = delete;
 
-        // Allow safe transfer of GPU buffer ownership
         Mesh(Mesh&& other) noexcept;
         Mesh& operator=(Mesh&& other) noexcept;
 
@@ -31,7 +30,7 @@ namespace Ashburn
         void Destroy();
 
         static Mesh CreateCube(const glm::vec3& color = glm::vec3(1.0f));
-        static Mesh CreatePlane(float size, const glm::vec3& color);
+        static Mesh CreatePlane(float size, const glm::vec3& color = glm::vec3(1.0f));
 
     private:
         unsigned int m_VAO = 0;

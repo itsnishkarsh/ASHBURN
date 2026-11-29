@@ -3,18 +3,21 @@
 in vec3 vColor;
 in vec3 vNormal;
 in vec3 vFragPos;
+in vec2 vTexCoord;
 
 out vec4 FragColor;
 
+uniform sampler2D uDiffuseMap;
 uniform vec3 uLightPos;
 uniform vec3 uLightColor;
 uniform vec3 uViewPos;
 
 void main()
 {
+    vec3 albedo = texture(uDiffuseMap, vTexCoord).rgb * vColor;
+
     // 1. Ambient
-    float ambientStrength = 0.22;
-    vec3 ambient = ambientStrength * uLightColor;
+    vec3 ambient = 0.22 * uLightColor;
 
     // 2. Diffuse
     vec3 norm = normalize(vNormal);
@@ -23,12 +26,11 @@ void main()
     vec3 diffuse = diff * uLightColor;
 
     // 3. Specular
-    float specularStrength = 0.65;
     vec3 viewDir = normalize(uViewPos - vFragPos);
     vec3 reflectDir = reflect(-lightDir, norm);
     float spec = pow(max(dot(viewDir, reflectDir), 0.0), 32);
-    vec3 specular = specularStrength * spec * uLightColor;
+    vec3 specular = 0.65 * spec * uLightColor;
 
-    vec3 result = (ambient + diffuse + specular) * vColor;
+    vec3 result = (ambient + diffuse + specular) * albedo;
     FragColor = vec4(result, 1.0);
 }

@@ -3,6 +3,7 @@
 #include "Renderer/Camera.h"
 #include "Renderer/Mesh.h"
 #include "Renderer/Shader.h"
+#include "Renderer/Texture.h"
 
 namespace Ashburn
 {
@@ -26,6 +27,9 @@ namespace Ashburn
         Mesh m_CubeMesh;
         Mesh m_GroundMesh;
         Mesh m_LightOrbMesh;
+
+        Texture m_CrateTexture;
+        Texture m_FloorTexture;
 
         bool m_Initialized = false;
         float m_AspectRatio = 1280.0f / 720.0f;

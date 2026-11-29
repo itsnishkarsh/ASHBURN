@@ -39,9 +39,20 @@ namespace Ashburn
             return false;
         }
 
-        m_CubeMesh = Mesh::CreateCube(glm::vec3(0.92f, 0.36f, 0.18f));
-        m_GroundMesh = Mesh::CreatePlane(14.0f, glm::vec3(0.22f, 0.25f, 0.30f));
-        m_LightOrbMesh = Mesh::CreateCube(glm::vec3(1.0f, 1.0f, 1.0f));
+        if (!m_CrateTexture.LoadFromFile("Assets/Textures/crate.jpg"))
+        {
+            return false;
+        }
+
+        if (!m_FloorTexture.LoadFromFile("Assets/Textures/floor.png"))
+        {
+            return false;
+        }
+
+        // White vertex tint so textures display at their true colors
+        m_CubeMesh = Mesh::CreateCube(glm::vec3(1.0f));
+        m_GroundMesh = Mesh::CreatePlane(14.0f, glm::vec3(1.0f));
+        m_LightOrbMesh = Mesh::CreateCube(glm::vec3(1.0f));
 
         m_Initialized = true;
         return true;
@@ -84,8 +95,9 @@ namespace Ashburn
         glm::mat4 view = camera.GetViewMatrix();
         glm::mat4 projection = camera.GetProjectionMatrix(m_AspectRatio);
 
-        // 1. Render lit scene objects
+        // 1. Render lit textured scene objects
         m_LitShader.Bind();
+        m_LitShader.SetInt("uDiffuseMap", 0);
         m_LitShader.SetMat4("uView", view);
         m_LitShader.SetMat4("uProjection", projection);
         m_LitShader.SetVec3("uLightPos", lightPos);
@@ -93,11 +105,13 @@ namespace Ashburn
         m_LitShader.SetVec3("uViewPos", camera.GetPosition());
 
         // Ground plane at Y = -1.0
+        m_FloorTexture.Bind(0);
         glm::mat4 groundModel = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, -1.0f, 0.0f));
         m_LitShader.SetMat4("uModel", groundModel);
         m_GroundMesh.Draw();
 
-        // Three cubes resting above the floor
+        // Three textured crates
+        m_CrateTexture.Bind(0);
         glm::vec3 cubePositions[] = {
             glm::vec3( 0.0f, -0.35f,  0.0f),
             glm::vec3( 2.2f,  0.10f, -2.2f),
@@ -137,6 +151,8 @@ namespace Ashburn
             return;
         }
 
+        m_CrateTexture.Destroy();
+        m_FloorTexture.Destroy();
         m_CubeMesh.Destroy();
         m_GroundMesh.Destroy();
         m_LightOrbMesh.Destroy();

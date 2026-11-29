@@ -76,6 +76,11 @@ namespace Ashburn
         m_UniformLocationCache.clear();
     }
 
+    void Shader::SetInt(const std::string& name, int value)
+    {
+        glUniform1i(GetUniformLocation(name), value);
+    }
+
     void Shader::SetVec3(const std::string& name, const glm::vec3& value)
     {
         glUniform3fv(GetUniformLocation(name), 1, glm::value_ptr(value));
