@@ -4,6 +4,7 @@
 #include "Renderer/Mesh.h"
 #include "Renderer/Shader.h"
 #include "Renderer/Texture.h"
+#include "Renderer/Transform.h"
 
 namespace Ashburn
 {
@@ -24,12 +25,15 @@ namespace Ashburn
         Shader m_LitShader;
         Shader m_LightOrbShader;
 
+        Mesh m_TeapotMesh;
         Mesh m_CubeMesh;
         Mesh m_GroundMesh;
         Mesh m_LightOrbMesh;
 
         Texture m_CrateTexture;
         Texture m_FloorTexture;
+
+        Transform m_TeapotTransform;
 
         bool m_Initialized = false;
         float m_AspectRatio = 1280.0f / 720.0f;

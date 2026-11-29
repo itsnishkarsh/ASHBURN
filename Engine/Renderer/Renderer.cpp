@@ -49,10 +49,14 @@ namespace Ashburn
             return false;
         }
 
-        // White vertex tint so textures display at their true colors
+        m_TeapotMesh = Mesh::LoadFromOBJ("Assets/Models/teapot.obj", glm::vec3(0.95f, 0.85f, 0.72f));
         m_CubeMesh = Mesh::CreateCube(glm::vec3(1.0f));
         m_GroundMesh = Mesh::CreatePlane(14.0f, glm::vec3(1.0f));
         m_LightOrbMesh = Mesh::CreateCube(glm::vec3(1.0f));
+
+        // Center-stage pedestal placement (teapot.obj is ~3 units wide, so scale down to 0.45)
+        m_TeapotTransform.Position = glm::vec3(0.0f, -1.0f, 0.0f);
+        m_TeapotTransform.Scale = glm::vec3(0.45f);
 
         m_Initialized = true;
         return true;
@@ -106,25 +110,30 @@ namespace Ashburn
 
         // Ground plane at Y = -1.0
         m_FloorTexture.Bind(0);
-        glm::mat4 groundModel = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, -1.0f, 0.0f));
-        m_LitShader.SetMat4("uModel", groundModel);
+        Transform groundTransform;
+        groundTransform.Position = glm::vec3(0.0f, -1.0f, 0.0f);
+        m_LitShader.SetMat4("uModel", groundTransform.GetModelMatrix());
         m_GroundMesh.Draw();
 
-        // Three textured crates
+        // Center-stage 3D Teapot mesh
         m_CrateTexture.Bind(0);
+        m_TeapotTransform.Rotation.y = timeSeconds * 25.0f;
+        m_LitShader.SetMat4("uModel", m_TeapotTransform.GetModelMatrix());
+        m_TeapotMesh.Draw();
+
+        // Flanking textured crates
         glm::vec3 cubePositions[] = {
-            glm::vec3( 0.0f, -0.35f,  0.0f),
-            glm::vec3( 2.2f,  0.10f, -2.2f),
-            glm::vec3(-2.0f, -0.25f, -1.5f)
+            glm::vec3( 2.4f, -0.5f, -1.5f),
+            glm::vec3(-2.4f, -0.5f, -1.5f)
         };
 
-        for (int i = 0; i < 3; ++i)
+        for (int i = 0; i < 2; ++i)
         {
-            glm::mat4 model = glm::translate(glm::mat4(1.0f), cubePositions[i]);
-            float angle = timeSeconds * glm::radians(30.0f + i * 18.0f);
-            model = glm::rotate(model, angle, glm::vec3(0.3f, 1.0f, 0.0f));
+            Transform crateTransform;
+            crateTransform.Position = cubePositions[i];
+            crateTransform.Rotation.y = timeSeconds * (30.0f + i * 20.0f);
 
-            m_LitShader.SetMat4("uModel", model);
+            m_LitShader.SetMat4("uModel", crateTransform.GetModelMatrix());
             m_CubeMesh.Draw();
         }
 
@@ -134,9 +143,10 @@ namespace Ashburn
         m_LightOrbShader.SetMat4("uProjection", projection);
         m_LightOrbShader.SetVec3("uLightColor", lightColor);
 
-        glm::mat4 orbModel = glm::translate(glm::mat4(1.0f), lightPos);
-        orbModel = glm::scale(orbModel, glm::vec3(0.22f));
-        m_LightOrbShader.SetMat4("uModel", orbModel);
+        Transform orbTransform;
+        orbTransform.Position = lightPos;
+        orbTransform.Scale = glm::vec3(0.22f);
+        m_LightOrbShader.SetMat4("uModel", orbTransform.GetModelMatrix());
         m_LightOrbMesh.Draw();
     }
 
@@ -151,6 +161,7 @@ namespace Ashburn
             return;
         }
 
+        m_TeapotMesh.Destroy();
         m_CrateTexture.Destroy();
         m_FloorTexture.Destroy();
         m_CubeMesh.Destroy();

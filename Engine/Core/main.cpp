@@ -19,7 +19,7 @@ int main(int /*argc*/, char* /*argv*/[])
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
 
     SDL_Window* window = SDL_CreateWindow(
-        "ASHBURN Engine 0.0.4",
+        "ASHBURN Engine 0.0.8",
         1280,
         720,
         SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE

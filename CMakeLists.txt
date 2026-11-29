@@ -61,6 +61,7 @@ target_include_directories(ASHBURN
     PRIVATE
     Engine
     External/stb
+    External/tinyobj
 )
 
 target_link_libraries(ASHBURN

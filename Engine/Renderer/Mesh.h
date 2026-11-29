@@ -1,6 +1,7 @@
 #pragma once
 
 #include <glm/glm.hpp>
+#include <string>
 #include <vector>
 
 namespace Ashburn
@@ -31,6 +32,7 @@ namespace Ashburn
 
         static Mesh CreateCube(const glm::vec3& color = glm::vec3(1.0f));
         static Mesh CreatePlane(float size, const glm::vec3& color = glm::vec3(1.0f));
+        static Mesh LoadFromOBJ(const std::string& filepath, const glm::vec3& color = glm::vec3(1.0f));
 
     private:
         unsigned int m_VAO = 0;
