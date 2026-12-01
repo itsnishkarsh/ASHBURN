@@ -1,12 +1,7 @@
 #include "Renderer/Mesh.h"
 
 #include <glad/gl.h>
-#include <cstddef>
-#include <iostream>
-
-#define TINYOBJLOADER_IMPLEMENTATION
-#define TINYOBJLOADER_DISABLE_FAST_FLOAT
-#include "tiny_obj_loader.h"
+#include <cmath>
 
 namespace Ashburn
 {
@@ -16,10 +11,7 @@ namespace Ashburn
     }
 
     Mesh::Mesh(Mesh&& other) noexcept
-        : m_VAO(other.m_VAO)
-        , m_VBO(other.m_VBO)
-        , m_EBO(other.m_EBO)
-        , m_IndexCount(other.m_IndexCount)
+        : m_VAO(other.m_VAO), m_VBO(other.m_VBO), m_EBO(other.m_EBO), m_IndexCount(other.m_IndexCount)
     {
         other.m_VAO = 0;
         other.m_VBO = 0;
@@ -45,7 +37,7 @@ namespace Ashburn
         return *this;
     }
 
-    void Mesh::Create(const std::vector<Vertex>& vertices, const std::vector<unsigned int>& indices)
+    void Mesh::Upload(const std::vector<Vertex>& vertices, const std::vector<unsigned int>& indices)
     {
         Destroy();
 
@@ -58,26 +50,26 @@ namespace Ashburn
         glBindVertexArray(m_VAO);
 
         glBindBuffer(GL_ARRAY_BUFFER, m_VBO);
-        glBufferData(GL_ARRAY_BUFFER, vertices.size() * sizeof(Vertex), vertices.data(), GL_STATIC_DRAW);
+        glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(vertices.size() * sizeof(Vertex)), vertices.data(), GL_STATIC_DRAW);
 
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m_EBO);
-        glBufferData(GL_ELEMENT_ARRAY_BUFFER, indices.size() * sizeof(unsigned int), indices.data(), GL_STATIC_DRAW);
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER, static_cast<GLsizeiptr>(indices.size() * sizeof(unsigned int)), indices.data(), GL_STATIC_DRAW);
 
-        // Position (location = 0)
-        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), reinterpret_cast<void*>(offsetof(Vertex, Position)));
+        // Position
         glEnableVertexAttribArray(0);
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), reinterpret_cast<void*>(offsetof(Vertex, Position)));
 
-        // Color (location = 1)
-        glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), reinterpret_cast<void*>(offsetof(Vertex, Color)));
+        // Color
         glEnableVertexAttribArray(1);
+        glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), reinterpret_cast<void*>(offsetof(Vertex, Color)));
 
-        // Normal (location = 2)
-        glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), reinterpret_cast<void*>(offsetof(Vertex, Normal)));
+        // Normal
         glEnableVertexAttribArray(2);
+        glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), reinterpret_cast<void*>(offsetof(Vertex, Normal)));
 
-        // TexCoord (location = 3)
-        glVertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex), reinterpret_cast<void*>(offsetof(Vertex, TexCoord)));
+        // TexCoord
         glEnableVertexAttribArray(3);
+        glVertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex), reinterpret_cast<void*>(offsetof(Vertex, TexCoord)));
 
         glBindVertexArray(0);
     }
@@ -90,211 +82,203 @@ namespace Ashburn
         }
 
         glBindVertexArray(m_VAO);
-        glDrawElements(GL_TRIANGLES, m_IndexCount, GL_UNSIGNED_INT, nullptr);
+        glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(m_IndexCount), GL_UNSIGNED_INT, nullptr);
         glBindVertexArray(0);
     }
 
     void Mesh::Destroy()
     {
-        if (m_EBO != 0)
-        {
-            glDeleteBuffers(1, &m_EBO);
-            m_EBO = 0;
-        }
-        if (m_VBO != 0)
-        {
-            glDeleteBuffers(1, &m_VBO);
-            m_VBO = 0;
-        }
-        if (m_VAO != 0)
-        {
-            glDeleteVertexArrays(1, &m_VAO);
-            m_VAO = 0;
-        }
+        if (m_EBO != 0) glDeleteBuffers(1, &m_EBO);
+        if (m_VBO != 0) glDeleteBuffers(1, &m_VBO);
+        if (m_VAO != 0) glDeleteVertexArrays(1, &m_VAO);
+        m_VAO = 0;
+        m_VBO = 0;
+        m_EBO = 0;
         m_IndexCount = 0;
     }
 
     Mesh Mesh::CreateCube(const glm::vec3& color)
     {
         std::vector<Vertex> vertices = {
-            // Front (+Z)
-            {{-0.5f, -0.5f,  0.5f}, color, { 0.0f,  0.0f,  1.0f}, {0.0f, 0.0f}},
-            {{ 0.5f, -0.5f,  0.5f}, color, { 0.0f,  0.0f,  1.0f}, {1.0f, 0.0f}},
-            {{ 0.5f,  0.5f,  0.5f}, color, { 0.0f,  0.0f,  1.0f}, {1.0f, 1.0f}},
-            {{-0.5f,  0.5f,  0.5f}, color, { 0.0f,  0.0f,  1.0f}, {0.0f, 1.0f}},
-
-            // Back (-Z)
-            {{ 0.5f, -0.5f, -0.5f}, color, { 0.0f,  0.0f, -1.0f}, {0.0f, 0.0f}},
-            {{-0.5f, -0.5f, -0.5f}, color, { 0.0f,  0.0f, -1.0f}, {1.0f, 0.0f}},
-            {{-0.5f,  0.5f, -0.5f}, color, { 0.0f,  0.0f, -1.0f}, {1.0f, 1.0f}},
-            {{ 0.5f,  0.5f, -0.5f}, color, { 0.0f,  0.0f, -1.0f}, {0.0f, 1.0f}},
-
-            // Left (-X)
-            {{-0.5f, -0.5f, -0.5f}, color, {-1.0f,  0.0f,  0.0f}, {0.0f, 0.0f}},
-            {{-0.5f, -0.5f,  0.5f}, color, {-1.0f,  0.0f,  0.0f}, {1.0f, 0.0f}},
-            {{-0.5f,  0.5f,  0.5f}, color, {-1.0f,  0.0f,  0.0f}, {1.0f, 1.0f}},
-            {{-0.5f,  0.5f, -0.5f}, color, {-1.0f,  0.0f,  0.0f}, {0.0f, 1.0f}},
-
-            // Right (+X)
-            {{ 0.5f, -0.5f,  0.5f}, color, { 1.0f,  0.0f,  0.0f}, {0.0f, 0.0f}},
-            {{ 0.5f, -0.5f, -0.5f}, color, { 1.0f,  0.0f,  0.0f}, {1.0f, 0.0f}},
-            {{ 0.5f,  0.5f, -0.5f}, color, { 1.0f,  0.0f,  0.0f}, {1.0f, 1.0f}},
-            {{ 0.5f,  0.5f,  0.5f}, color, { 1.0f,  0.0f,  0.0f}, {0.0f, 1.0f}},
-
-            // Top (+Y)
-            {{-0.5f,  0.5f,  0.5f}, color, { 0.0f,  1.0f,  0.0f}, {0.0f, 0.0f}},
-            {{ 0.5f,  0.5f,  0.5f}, color, { 0.0f,  1.0f,  0.0f}, {1.0f, 0.0f}},
-            {{ 0.5f,  0.5f, -0.5f}, color, { 0.0f,  1.0f,  0.0f}, {1.0f, 1.0f}},
-            {{-0.5f,  0.5f, -0.5f}, color, { 0.0f,  1.0f,  0.0f}, {0.0f, 1.0f}},
-
-            // Bottom (-Y)
-            {{-0.5f, -0.5f, -0.5f}, color, { 0.0f, -1.0f,  0.0f}, {0.0f, 0.0f}},
-            {{ 0.5f, -0.5f, -0.5f}, color, { 0.0f, -1.0f,  0.0f}, {1.0f, 0.0f}},
-            {{ 0.5f, -0.5f,  0.5f}, color, { 0.0f, -1.0f,  0.0f}, {1.0f, 1.0f}},
-            {{-0.5f, -0.5f,  0.5f}, color, { 0.0f, -1.0f,  0.0f}, {0.0f, 1.0f}}
+            // Front
+            { {-0.5f, -0.5f,  0.5f}, color, { 0.0f,  0.0f,  1.0f}, {0.0f, 0.0f} },
+            { { 0.5f, -0.5f,  0.5f}, color, { 0.0f,  0.0f,  1.0f}, {1.0f, 0.0f} },
+            { { 0.5f,  0.5f,  0.5f}, color, { 0.0f,  0.0f,  1.0f}, {1.0f, 1.0f} },
+            { {-0.5f,  0.5f,  0.5f}, color, { 0.0f,  0.0f,  1.0f}, {0.0f, 1.0f} },
+            // Back
+            { { 0.5f, -0.5f, -0.5f}, color, { 0.0f,  0.0f, -1.0f}, {0.0f, 0.0f} },
+            { {-0.5f, -0.5f, -0.5f}, color, { 0.0f,  0.0f, -1.0f}, {1.0f, 0.0f} },
+            { {-0.5f,  0.5f, -0.5f}, color, { 0.0f,  0.0f, -1.0f}, {1.0f, 1.0f} },
+            { { 0.5f,  0.5f, -0.5f}, color, { 0.0f,  0.0f, -1.0f}, {0.0f, 1.0f} },
+            // Left
+            { {-0.5f, -0.5f, -0.5f}, color, {-1.0f,  0.0f,  0.0f}, {0.0f, 0.0f} },
+            { {-0.5f, -0.5f,  0.5f}, color, {-1.0f,  0.0f,  0.0f}, {1.0f, 0.0f} },
+            { {-0.5f,  0.5f,  0.5f}, color, {-1.0f,  0.0f,  0.0f}, {1.0f, 1.0f} },
+            { {-0.5f,  0.5f, -0.5f}, color, {-1.0f,  0.0f,  0.0f}, {0.0f, 1.0f} },
+            // Right
+            { { 0.5f, -0.5f,  0.5f}, color, { 1.0f,  0.0f,  0.0f}, {0.0f, 0.0f} },
+            { { 0.5f, -0.5f, -0.5f}, color, { 1.0f,  0.0f,  0.0f}, {1.0f, 0.0f} },
+            { { 0.5f,  0.5f, -0.5f}, color, { 1.0f,  0.0f,  0.0f}, {1.0f, 1.0f} },
+            { { 0.5f,  0.5f,  0.5f}, color, { 1.0f,  0.0f,  0.0f}, {0.0f, 1.0f} },
+            // Top
+            { {-0.5f,  0.5f,  0.5f}, color, { 0.0f,  1.0f,  0.0f}, {0.0f, 0.0f} },
+            { { 0.5f,  0.5f,  0.5f}, color, { 0.0f,  1.0f,  0.0f}, {1.0f, 0.0f} },
+            { { 0.5f,  0.5f, -0.5f}, color, { 0.0f,  1.0f,  0.0f}, {1.0f, 1.0f} },
+            { {-0.5f,  0.5f, -0.5f}, color, { 0.0f,  1.0f,  0.0f}, {0.0f, 1.0f} },
+            // Bottom
+            { {-0.5f, -0.5f, -0.5f}, color, { 0.0f, -1.0f,  0.0f}, {0.0f, 0.0f} },
+            { { 0.5f, -0.5f, -0.5f}, color, { 0.0f, -1.0f,  0.0f}, {1.0f, 0.0f} },
+            { { 0.5f, -0.5f,  0.5f}, color, { 0.0f, -1.0f,  0.0f}, {1.0f, 1.0f} },
+            { {-0.5f, -0.5f,  0.5f}, color, { 0.0f, -1.0f,  0.0f}, {0.0f, 1.0f} }
         };
 
-        std::vector<unsigned int> indices = {
-             0,  1,  2,   2,  3,  0,
-             4,  5,  6,   6,  7,  4,
-             8,  9, 10,  10, 11,  8,
-            12, 13, 14,  14, 15, 12,
-            16, 17, 18,  18, 19, 16,
-            20, 21, 22,  22, 23, 20
-        };
+        std::vector<unsigned int> indices;
+        for (unsigned int face = 0; face < 6; ++face)
+        {
+            unsigned int base = face * 4;
+            indices.push_back(base + 0);
+            indices.push_back(base + 1);
+            indices.push_back(base + 2);
+            indices.push_back(base + 0);
+            indices.push_back(base + 2);
+            indices.push_back(base + 3);
+        }
 
         Mesh mesh;
-        mesh.Create(vertices, indices);
+        mesh.Upload(vertices, indices);
         return mesh;
     }
 
     Mesh Mesh::CreatePlane(float size, const glm::vec3& color)
     {
-        float half = size * 0.5f;
-        float uvTile = 6.0f;
+        float h = size * 0.5f;
         std::vector<Vertex> vertices = {
-            {{-half, 0.0f,  half}, color, {0.0f, 1.0f, 0.0f}, {0.0f,   0.0f}},
-            {{ half, 0.0f,  half}, color, {0.0f, 1.0f, 0.0f}, {uvTile, 0.0f}},
-            {{ half, 0.0f, -half}, color, {0.0f, 1.0f, 0.0f}, {uvTile, uvTile}},
-            {{-half, 0.0f, -half}, color, {0.0f, 1.0f, 0.0f}, {0.0f,   uvTile}}
+            { {-h, 0.0f,  h}, color, {0.0f, 1.0f, 0.0f}, {0.0f, 0.0f} },
+            { { h, 0.0f,  h}, color, {0.0f, 1.0f, 0.0f}, {size, 0.0f} },
+            { { h, 0.0f, -h}, color, {0.0f, 1.0f, 0.0f}, {size, size} },
+            { {-h, 0.0f, -h}, color, {0.0f, 1.0f, 0.0f}, {0.0f, size} }
         };
-
-        std::vector<unsigned int> indices = {
-            0, 1, 2,
-            2, 3, 0
-        };
+        std::vector<unsigned int> indices = { 0, 1, 2, 0, 2, 3 };
 
         Mesh mesh;
-        mesh.Create(vertices, indices);
+        mesh.Upload(vertices, indices);
         return mesh;
     }
 
-    Mesh Mesh::LoadFromOBJ(const std::string& filepath, const glm::vec3& color)
+    Mesh Mesh::CreateTaperedLimb(float topRadius, float bottomRadius, int segments, const glm::vec3& color)
     {
-        tinyobj::ObjReaderConfig readerConfig;
-        readerConfig.triangulate = true;
-
-        tinyobj::ObjReader reader;
-        if (!reader.ParseFromFile(filepath, readerConfig))
-        {
-            if (!reader.Error().empty())
-            {
-                std::cerr << "[Mesh] TinyObjReader error: " << reader.Error() << "\n";
-            }
-            return Mesh{};
-        }
-
-        if (!reader.Warning().empty())
-        {
-            std::cout << "[Mesh] TinyObjReader warning: " << reader.Warning() << "\n";
-        }
-
-        const auto& attrib = reader.GetAttrib();
-        const auto& shapes = reader.GetShapes();
-
         std::vector<Vertex> vertices;
         std::vector<unsigned int> indices;
 
-        for (const auto& shape : shapes)
+        for (int i = 0; i <= segments; ++i)
         {
-            size_t indexOffset = 0;
-            for (size_t f = 0; f < shape.mesh.num_face_vertices.size(); ++f)
-            {
-                size_t fv = static_cast<size_t>(shape.mesh.num_face_vertices[f]);
+            float u = static_cast<float>(i) / static_cast<float>(segments);
+            float angle = u * 6.2831853f;
+            float c = std::cos(angle);
+            float s = std::sin(angle);
 
-                // Read the 3 vertices of this triangle
-                Vertex triVerts[3]{};
-                bool hasNormals = true;
-
-                for (size_t v = 0; v < fv && v < 3; ++v)
-                {
-                    tinyobj::index_t idx = shape.mesh.indices[indexOffset + v];
-
-                    triVerts[v].Position = {
-                        attrib.vertices[3 * size_t(idx.vertex_index) + 0],
-                        attrib.vertices[3 * size_t(idx.vertex_index) + 1],
-                        attrib.vertices[3 * size_t(idx.vertex_index) + 2]
-                    };
-
-                    triVerts[v].Color = color;
-
-                    if (idx.normal_index >= 0)
-                    {
-                        triVerts[v].Normal = {
-                            attrib.normals[3 * size_t(idx.normal_index) + 0],
-                            attrib.normals[3 * size_t(idx.normal_index) + 1],
-                            attrib.normals[3 * size_t(idx.normal_index) + 2]
-                        };
-                    }
-                    else
-                    {
-                        hasNormals = false;
-                    }
-
-                    if (idx.texcoord_index >= 0)
-                    {
-                        triVerts[v].TexCoord = {
-                            attrib.texcoords[2 * size_t(idx.texcoord_index) + 0],
-                            attrib.texcoords[2 * size_t(idx.texcoord_index) + 1]
-                        };
-                    }
-                    else
-                    {
-                        // Fallback planar UV mapping if the .obj has no UVs
-                        triVerts[v].TexCoord = {
-                            triVerts[v].Position.x * 0.5f + 0.5f,
-                            triVerts[v].Position.y * 0.5f + 0.5f
-                        };
-                    }
-                }
-
-                // Auto-calculate face normal if the .obj omitted normals
-                if (!hasNormals && fv >= 3)
-                {
-                    glm::vec3 edge1 = triVerts[1].Position - triVerts[0].Position;
-                    glm::vec3 edge2 = triVerts[2].Position - triVerts[0].Position;
-                    glm::vec3 faceNormal = glm::normalize(glm::cross(edge1, edge2));
-                    triVerts[0].Normal = faceNormal;
-                    triVerts[1].Normal = faceNormal;
-                    triVerts[2].Normal = faceNormal;
-                }
-
-                for (size_t v = 0; v < fv && v < 3; ++v)
-                {
-                    indices.push_back(static_cast<unsigned int>(vertices.size()));
-                    vertices.push_back(triVerts[v]);
-                }
-
-                indexOffset += fv;
-            }
+            vertices.push_back({ { c * topRadius,     0.5f, s * topRadius },    color, { c, 0.0f, s }, { u, 1.0f } });
+            vertices.push_back({ { c * bottomRadius, -0.5f, s * bottomRadius }, color, { c, 0.0f, s }, { u, 0.0f } });
         }
 
-        std::cout << "[Mesh] Loaded OBJ: " << filepath
-                  << " (" << vertices.size() << " vertices, "
-                  << indices.size() / 3 << " triangles)\n";
+        for (unsigned int i = 0; i < static_cast<unsigned int>(segments); ++i)
+        {
+            unsigned int base = i * 2;
+            indices.push_back(base);
+            indices.push_back(base + 1);
+            indices.push_back(base + 2);
+
+            indices.push_back(base + 1);
+            indices.push_back(base + 3);
+            indices.push_back(base + 2);
+        }
 
         Mesh mesh;
-        mesh.Create(vertices, indices);
+        mesh.Upload(vertices, indices);
+        return mesh;
+    }
+
+    Mesh Mesh::CreateTorsoMesh(const glm::vec3& color)
+    {
+        return CreateTaperedLimb(0.55f, 0.38f, 16, color);
+    }
+
+    Mesh Mesh::CreateSword(float bladeLength, const glm::vec3& color)
+    {
+        return Create2DAnatomyPart({
+            { -0.12f, -0.022f,  0.022f },
+            {  0.00f, -0.018f,  0.018f },
+            {  0.04f, -0.075f,  0.075f },
+            {  0.08f, -0.028f,  0.032f },
+            { bladeLength * 0.45f, -0.015f, 0.046f },
+            { bladeLength * 0.82f,  0.025f, 0.078f },
+            { bladeLength,          0.075f, 0.082f }
+        }, color);
+    }
+
+    Mesh Mesh::Create2DAnatomyPart(const std::vector<glm::vec3>& slices, const glm::vec3& color)
+    {
+        std::vector<Vertex> vertices;
+        std::vector<unsigned int> indices;
+
+        if (slices.size() < 2)
+        {
+            return Mesh();
+        }
+
+        // Each slice is (y_pos, back_x, front_x)
+        for (size_t i = 0; i < slices.size(); ++i)
+        {
+            float y = slices[i].x;
+            float leftX = slices[i].y;
+            float rightX = slices[i].z;
+            float v = static_cast<float>(i) / static_cast<float>(slices.size() - 1);
+
+            vertices.push_back({ { leftX,  y, 0.0f }, color, { 0.0f, 0.0f, 1.0f }, { 0.0f, v } });
+            vertices.push_back({ { rightX, y, 0.0f }, color, { 0.0f, 0.0f, 1.0f }, { 1.0f, v } });
+        }
+
+        for (unsigned int i = 0; i < static_cast<unsigned int>(slices.size()) - 1; ++i)
+        {
+            unsigned int row = i * 2;
+            indices.push_back(row);
+            indices.push_back(row + 1);
+            indices.push_back(row + 2);
+
+            indices.push_back(row + 1);
+            indices.push_back(row + 3);
+            indices.push_back(row + 2);
+        }
+
+        Mesh mesh;
+        mesh.Upload(vertices, indices);
+        return mesh;
+    }
+
+    Mesh Mesh::Create2DCircle(float radius, int segments, const glm::vec3& color)
+    {
+        std::vector<Vertex> vertices;
+        std::vector<unsigned int> indices;
+
+        vertices.push_back({ { 0.0f, 0.0f, 0.0f }, color, { 0.0f, 0.0f, 1.0f }, { 0.5f, 0.5f } });
+
+        for (int i = 0; i <= segments; ++i)
+        {
+            float angle = (static_cast<float>(i) / static_cast<float>(segments)) * 6.2831853f;
+            float x = std::cos(angle) * radius;
+            float y = std::sin(angle) * radius;
+            vertices.push_back({ { x, y, 0.0f }, color, { 0.0f, 0.0f, 1.0f }, { 0.5f, 0.5f } });
+        }
+
+        for (unsigned int i = 1; i <= static_cast<unsigned int>(segments); ++i)
+        {
+            indices.push_back(0);
+            indices.push_back(i);
+            indices.push_back(i + 1);
+        }
+
+        Mesh mesh;
+        mesh.Upload(vertices, indices);
         return mesh;
     }
 }

@@ -54,6 +54,9 @@ add_executable(ASHBURN
     Engine/Renderer/Texture.cpp
     Engine/Gameplay/Fighter.cpp
     Engine/Renderer/HudRenderer.cpp
+    Engine/Renderer/SpriteRenderer.cpp
+    Engine/Renderer/SkinnedMesh.cpp
+    External/ufbx/ufbx.c
 )
 
 target_include_directories(ASHBURN
@@ -61,6 +64,7 @@ target_include_directories(ASHBURN
     Engine
     External/stb
     External/tinyobj
+    External/ufbx
 )
 
 target_link_libraries(ASHBURN

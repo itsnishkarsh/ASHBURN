@@ -16,24 +16,26 @@ namespace Ashburn
 
     bool Shader::LoadFromFiles(const std::string& vertexPath, const std::string& fragmentPath)
     {
-        std::string vertSource = ReadFile(vertexPath);
-        std::string fragSource = ReadFile(fragmentPath);
+        std::string vertexSource = ReadFile(vertexPath);
+        std::string fragmentSource = ReadFile(fragmentPath);
 
-        if (vertSource.empty() || fragSource.empty())
+        if (vertexSource.empty() || fragmentSource.empty())
         {
+            std::cerr << "[Shader] Failed to read shader files: " << vertexPath << ", " << fragmentPath << "\n";
             return false;
         }
 
-        unsigned int vertShader = CompileShader(GL_VERTEX_SHADER, vertSource);
-        unsigned int fragShader = CompileShader(GL_FRAGMENT_SHADER, fragSource);
+        unsigned int vertShader = CompileShader(GL_VERTEX_SHADER, vertexSource);
+        unsigned int fragShader = CompileShader(GL_FRAGMENT_SHADER, fragmentSource);
 
         if (vertShader == 0 || fragShader == 0)
         {
-            glDeleteShader(vertShader);
-            glDeleteShader(fragShader);
+            if (vertShader != 0) glDeleteShader(vertShader);
+            if (fragShader != 0) glDeleteShader(fragShader);
             return false;
         }
 
+        Destroy();
         m_ProgramID = glCreateProgram();
         glAttachShader(m_ProgramID, vertShader);
         glAttachShader(m_ProgramID, fragShader);
@@ -45,15 +47,16 @@ namespace Ashburn
         {
             char infoLog[512];
             glGetProgramInfoLog(m_ProgramID, 512, nullptr, infoLog);
-            std::cerr << "[Shader] Linking error:\n" << infoLog << "\n";
-            glDeleteProgram(m_ProgramID);
-            m_ProgramID = 0;
+            std::cerr << "[Shader] Program link error:\n" << infoLog << "\n";
+            glDeleteShader(vertShader);
+            glDeleteShader(fragShader);
+            Destroy();
+            return false;
         }
 
         glDeleteShader(vertShader);
         glDeleteShader(fragShader);
-
-        return m_ProgramID != 0;
+        return true;
     }
 
     void Shader::Bind() const
@@ -73,35 +76,30 @@ namespace Ashburn
             glDeleteProgram(m_ProgramID);
             m_ProgramID = 0;
         }
-        m_UniformLocationCache.clear();
     }
 
-    void Shader::SetInt(const std::string& name, int value)
+    void Shader::SetInt(const std::string& name, int value) const
     {
-        glUniform1i(GetUniformLocation(name), value);
-    }
-
-    void Shader::SetVec3(const std::string& name, const glm::vec3& value)
-    {
-        glUniform3fv(GetUniformLocation(name), 1, glm::value_ptr(value));
-    }
-
-    void Shader::SetMat4(const std::string& name, const glm::mat4& value)
-    {
-        glUniformMatrix4fv(GetUniformLocation(name), 1, GL_FALSE, glm::value_ptr(value));
-    }
-
-    int Shader::GetUniformLocation(const std::string& name)
-    {
-        auto it = m_UniformLocationCache.find(name);
-        if (it != m_UniformLocationCache.end())
-        {
-            return it->second;
-        }
-
         int location = glGetUniformLocation(m_ProgramID, name.c_str());
-        m_UniformLocationCache[name] = location;
-        return location;
+        glUniform1i(location, value);
+    }
+
+    void Shader::SetFloat(const std::string& name, float value) const
+    {
+        int location = glGetUniformLocation(m_ProgramID, name.c_str());
+        glUniform1f(location, value);
+    }
+
+    void Shader::SetVec3(const std::string& name, const glm::vec3& value) const
+    {
+        int location = glGetUniformLocation(m_ProgramID, name.c_str());
+        glUniform3fv(location, 1, glm::value_ptr(value));
+    }
+
+    void Shader::SetMat4(const std::string& name, const glm::mat4& matrix) const
+    {
+        int location = glGetUniformLocation(m_ProgramID, name.c_str());
+        glUniformMatrix4fv(location, 1, GL_FALSE, glm::value_ptr(matrix));
     }
 
     std::string Shader::ReadFile(const std::string& filepath)
@@ -109,7 +107,6 @@ namespace Ashburn
         std::ifstream file(filepath);
         if (!file.is_open())
         {
-            std::cerr << "[Shader] Could not open file: " << filepath << "\n";
             return "";
         }
 
@@ -131,7 +128,9 @@ namespace Ashburn
         {
             char infoLog[512];
             glGetShaderInfoLog(shader, 512, nullptr, infoLog);
-            std::cerr << "[Shader] Compilation error:\n" << infoLog << "\n";
+            std::cerr << "[Shader] Compile error ("
+                      << (type == GL_VERTEX_SHADER ? "VERTEX" : "FRAGMENT")
+                      << "):\n" << infoLog << "\n";
             glDeleteShader(shader);
             return 0;
         }
