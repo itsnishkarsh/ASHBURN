@@ -22,9 +22,9 @@ namespace Ashburn
             return m;
         }
 
-        glm::mat4 MakeCharacterRoot(const glm::vec3& rootPos, int facing, float bodySpinZ)
+        glm::mat4 MakeCharacterRoot(const glm::vec3& rootPos, int facing, float bodySpinZ, float rootOffsetY = 0.0f)
         {
-            glm::mat4 root = glm::translate(glm::mat4(1.0f), rootPos);
+            glm::mat4 root = glm::translate(glm::mat4(1.0f), glm::vec3(rootPos.x, rootPos.y + rootOffsetY, rootPos.z));
             root = glm::scale(root, glm::vec3(static_cast<float>(facing), 1.0f, 1.0f));
             if (std::abs(bodySpinZ) > 0.01f)
             {
@@ -124,6 +124,7 @@ namespace Ashburn
         m_ComboQueued = false;
         m_LandedDustPending = false;
         m_HasSlamTriggered = false;
+        m_WeaponSheathed = false;
         m_StrikeActive = false;
         m_HasHitThisAttack = false;
         m_HitFlashTimer = 0.0f;
@@ -149,6 +150,8 @@ namespace Ashburn
 
     bool Fighter::IsInvulnerable() const
     {
+        if (m_State == FighterState::Defeated || m_State == FighterState::Victory)
+            return true;
         if (m_State == FighterState::Backflip && m_StateTimer >= 0.05f && m_StateTimer <= 0.42f)
             return true;
         if (m_State == FighterState::Knockdown && m_StateTimer >= 0.20f)
@@ -344,6 +347,18 @@ namespace Ashburn
         m_HasHitThisAttack = false;
     }
 
+    void Fighter::TriggerVictory()
+    {
+        m_State = FighterState::Victory;
+        m_StateTimer = 0.0f;
+        m_StrikeActive = false;
+        m_ComboStep = 0;
+        m_ComboQueued = false;
+        m_WeaponSheathed = false;
+        m_VelocityX = 0.0f;
+        m_TrailSamples.clear();
+    }
+
     void Fighter::SetBlocking(bool blocking)
     {
         if (!CanActGrounded() && m_State != FighterState::Block)
@@ -410,11 +425,18 @@ namespace Ashburn
         m_HitFlashTimer = strike.IsHeavy ? 0.18f : 0.12f;
         GainEnergy(14.0f);
 
-        if (m_Health <= 0.0f || strike.CausesKnockdown)
+        if (m_Health <= 0.0f)
+        {
+            m_State = FighterState::Defeated;
+            m_VelocityX = knockbackDir * 1.85f;
+            m_VelocityY = 0.0f;
+            m_TrailSamples.clear();
+        }
+        else if (strike.CausesKnockdown)
         {
             m_State = FighterState::Knockdown;
-            m_VelocityX = knockbackDir * (m_Health <= 0.0f ? 6.8f : 5.5f);
-            m_VelocityY = (m_Health <= 0.0f) ? 4.8f : 3.8f;
+            m_VelocityX = knockbackDir * 5.5f;
+            m_VelocityY = 3.8f;
         }
         else
         {
@@ -543,7 +565,6 @@ namespace Ashburn
             m_VelocityX *= std::pow(drag, deltaTime);
         }
 
-        // Hard chariot wall stop at both ends
         if (m_Position.x < -kArenaHalfWidth)
         {
             m_Position.x = -kArenaHalfWidth;
@@ -568,7 +589,9 @@ namespace Ashburn
             }
         }
 
-        if (!IsAttacking() && m_State != FighterState::Backflip && m_State != FighterState::Knockdown)
+        if (!IsAttacking() && m_State != FighterState::Backflip &&
+            m_State != FighterState::Knockdown && m_State != FighterState::Defeated &&
+            m_State != FighterState::Victory)
         {
             float dx = opponentX - m_Position.x;
             if (std::abs(dx) > 0.08f)
@@ -580,7 +603,23 @@ namespace Ashburn
         float prevTimer = m_StateTimer;
         m_StateTimer += deltaTime;
 
-        if (m_State == FighterState::Jump)
+        if (m_State == FighterState::Defeated)
+        {
+            m_StrikeActive = false;
+            if (prevTimer < 1.05f && m_StateTimer >= 1.05f)
+            {
+                m_LandedDustPending = true;
+            }
+        }
+        else if (m_State == FighterState::Victory)
+        {
+            m_StrikeActive = false;
+            if (m_StateTimer >= 2.20f)
+            {
+                m_WeaponSheathed = true;
+            }
+        }
+        else if (m_State == FighterState::Jump)
         {
             m_StrikeActive = false;
             if (!IsAirborne() && m_StateTimer > 0.08f)
@@ -721,7 +760,11 @@ namespace Ashburn
         }
 
         FighterPose target = GetTargetPose(timeSeconds);
-        float blendSpeed = (IsAttacking() || m_State == FighterState::Backflip) ? 34.0f : 18.0f;
+        float blendSpeed = 18.0f;
+        if (IsAttacking() || m_State == FighterState::Backflip) blendSpeed = 34.0f;
+        else if (m_State == FighterState::Defeated)             blendSpeed = 6.5f;
+        else if (m_State == FighterState::Victory)              blendSpeed = 10.0f;
+
         float t = glm::clamp(blendSpeed * deltaTime, 0.0f, 1.0f);
         m_CurrentPose = LerpPose(m_CurrentPose, target, t);
 
@@ -732,17 +775,21 @@ namespace Ashburn
 
         ComputeSwordWorldPoints(m_CurrentPose, m_LatestHiltWorld, m_LatestTipWorld);
 
-        if (m_State == FighterState::SlashCombo || m_State == FighterState::LowSlash ||
-            m_State == FighterState::AirSlash || m_State == FighterState::FrontFlipSlam ||
-            m_State == FighterState::AstralDash)
+        bool emitTrail = (m_State == FighterState::SlashCombo || m_State == FighterState::LowSlash ||
+                          m_State == FighterState::AirSlash || m_State == FighterState::FrontFlipSlam ||
+                          m_State == FighterState::AstralDash ||
+                          (m_State == FighterState::Victory && m_StateTimer >= 0.55f && m_StateTimer <= 1.55f));
+
+        if (emitTrail && deltaTime > 0.0005f)
         {
-            m_TrailSamples.push_back({ m_LatestHiltWorld, m_LatestTipWorld, 0.22f, 0.22f });
+            m_TrailSamples.push_back({ m_LatestHiltWorld, m_LatestTipWorld, 0.18f, 0.18f });
+            if (m_TrailSamples.size() > 14) m_TrailSamples.pop_front();
         }
     }
 
     void Fighter::ComputeSwordWorldPoints(const FighterPose& pose, glm::vec3& outHilt, glm::vec3& outTip) const
     {
-        glm::mat4 root = MakeCharacterRoot(m_Position, m_Facing, pose.BodySpinZ);
+        glm::mat4 root = MakeCharacterRoot(m_Position, m_Facing, pose.BodySpinZ, pose.RootOffsetY);
         glm::mat4 pelvis = root * Make2DTransform(glm::vec2(0.0f, 0.86f + pose.HipOffsetY), 0.0f);
         glm::mat4 torso = pelvis * Make2DTransform(glm::vec2(0.0f, 0.04f), pose.TorsoLeanZ);
         glm::mat4 leadShoulder = torso * Make2DTransform(glm::vec2(0.11f, 0.45f), pose.LeadShoulderZ);
@@ -772,7 +819,7 @@ namespace Ashburn
                 float angleZ = glm::degrees(std::atan2(diff.y, diff.x)) - 90.0f;
                 glm::mat4 m = glm::translate(glm::mat4(1.0f), glm::vec3(mid.x, mid.y, 0.05f));
                 m = glm::rotate(m, glm::radians(angleZ), glm::vec3(0.0f, 0.0f, 1.0f));
-                m = glm::scale(m, glm::vec3(0.095f * alpha, len * 1.15f, 0.01f));
+                m = glm::scale(m, glm::vec3(0.075f * alpha, len * 1.08f, 0.01f));
 
                 glm::vec3 arcColor = glm::mix(m_EnergyColor, glm::vec3(1.0f, 0.98f, 0.92f), alpha * 0.85f);
                 silShader.SetVec3("uEmissiveColor", arcColor);
@@ -807,7 +854,7 @@ namespace Ashburn
         bool isKarna = (m_Archetype == CharacterArchetype::RivalWarrior);
         float bulk = isKarna ? 1.12f : 1.05f;
 
-        glm::mat4 root = MakeCharacterRoot(rootPos, m_Facing, pose.BodySpinZ);
+        glm::mat4 root = MakeCharacterRoot(rootPos, m_Facing, pose.BodySpinZ, pose.RootOffsetY);
 
         glm::vec2 hipCenter(0.0f, 0.86f + pose.HipOffsetY);
         const float thighLen = 0.42f;
@@ -965,18 +1012,27 @@ namespace Ashburn
         silShader.SetMat4("uModel", leadElbow * Make2DTransform(glm::vec2(0.0f), 0.0f, glm::vec2(bulk, 1.0f)));
         anatomy.Forearm->Draw();
 
-        // 8. Weapon
-        glm::mat4 handSocket = leadElbow * Make2DTransform(glm::vec2(0.0f, -0.28f), pose.WeaponPitchZ, glm::vec2(1.0f), 0.035f);
+        // 8. Weapon (in hand, or sheathed inside the waist mayaan on Victory)
+        glm::mat4 weaponSocket;
+        if (m_WeaponSheathed && !isGhostEcho)
+        {
+            weaponSocket = torsoMat * Make2DTransform(glm::vec2(0.04f, 0.04f), 118.0f, glm::vec2(1.0f), 0.022f);
+        }
+        else
+        {
+            weaponSocket = leadElbow * Make2DTransform(glm::vec2(0.0f, -0.28f), pose.WeaponPitchZ, glm::vec2(1.0f), 0.035f);
+        }
+
         if (sprites && sprites->Weapon)
         {
             if (isKarna)
-                DrawTexturedLimb(sprites, sprites->Weapon, handSocket, -0.14f, 0.14f, -0.24f, m_BladeLength + 0.08f, bodyColor, silShader);
+                DrawTexturedLimb(sprites, sprites->Weapon, weaponSocket, -0.14f, 0.14f, -0.24f, m_BladeLength + 0.08f, bodyColor, silShader);
             else
-                DrawTexturedLimb(sprites, sprites->Weapon, handSocket, -0.085f, 0.085f, -0.24f, m_BladeLength + 0.06f, bodyColor, silShader);
+                DrawTexturedLimb(sprites, sprites->Weapon, weaponSocket, -0.085f, 0.085f, -0.24f, m_BladeLength + 0.06f, bodyColor, silShader);
         }
         else if (m_WeaponMesh != nullptr)
         {
-            silShader.SetMat4("uModel", handSocket);
+            silShader.SetMat4("uModel", weaponSocket);
             m_WeaponMesh->Draw();
         }
     }
@@ -989,6 +1045,7 @@ namespace Ashburn
         FighterPose p{};
         p.UseFootIK = true;
         p.BodySpinZ = 0.0f;
+        p.RootOffsetY = 0.0f;
         bool isKarna = (m_Archetype == CharacterArchetype::RivalWarrior);
 
         switch (m_State)
@@ -1329,12 +1386,13 @@ namespace Ashburn
 
         case FighterState::Knockdown:
         {
-            bool gettingUp = (m_Health > 0.0f && m_StateTimer > 0.64f);
+            bool gettingUp = (m_StateTimer > 0.64f);
             p.UseFootIK = false;
             if (!gettingUp)
             {
                 p.BodySpinZ = 86.0f;
-                p.HipOffsetY = -0.42f;
+                p.RootOffsetY = -0.66f;
+                p.HipOffsetY = -0.10f;
                 p.TorsoLeanZ = 10.0f;
                 p.HeadTiltZ = 14.0f;
                 p.LeadShoulderZ = 40.0f;
@@ -1351,6 +1409,7 @@ namespace Ashburn
             else
             {
                 p.BodySpinZ = 12.0f;
+                p.RootOffsetY = 0.0f;
                 p.HipOffsetY = -0.34f;
                 p.TorsoLeanZ = -28.0f;
                 p.LeadShoulderZ = 48.0f;
@@ -1365,6 +1424,129 @@ namespace Ashburn
             }
             break;
         }
+
+        case FighterState::Defeated:
+        {
+            p.UseFootIK = false;
+            if (m_StateTimer < 0.45f)
+            {
+                // Stage 1: Knees buckle, head droops, arms go limp
+                p.BodySpinZ = 8.0f;
+                p.RootOffsetY = -0.05f;
+                p.HipOffsetY = -0.42f;
+                p.TorsoLeanZ = -26.0f;
+                p.HeadTiltZ = -34.0f;
+                p.LeadShoulderZ = -6.0f;
+                p.LeadElbowZ = 10.0f;
+                p.WeaponPitchZ = -175.0f;
+                p.RearShoulderZ = -14.0f;
+                p.RearElbowZ = 12.0f;
+                p.LeadHipZ = 58.0f;
+                p.LeadKneeZ = -115.0f;
+                p.RearHipZ = 28.0f;
+                p.RearKneeZ = -118.0f;
+                p.ScarfTrailZ = 16.0f;
+            }
+            else if (m_StateTimer < 1.05f)
+            {
+                // Stage 2: Falls backward toward the dirt
+                p.BodySpinZ = 70.0f;
+                p.RootOffsetY = -0.54f;
+                p.HipOffsetY = -0.14f;
+                p.TorsoLeanZ = 12.0f;
+                p.HeadTiltZ = 20.0f;
+                p.LeadShoulderZ = 24.0f;
+                p.LeadElbowZ = 18.0f;
+                p.WeaponPitchZ = -135.0f;
+                p.RearShoulderZ = -42.0f;
+                p.RearElbowZ = 22.0f;
+                p.LeadHipZ = 18.0f;
+                p.LeadKneeZ = -38.0f;
+                p.RearHipZ = -6.0f;
+                p.RearKneeZ = -24.0f;
+                p.ScarfTrailZ = 28.0f;
+            }
+            else
+            {
+                // Stage 3: Lies flat on the ground
+                p.BodySpinZ = 88.0f;
+                p.RootOffsetY = -0.70f;
+                p.HipOffsetY = -0.06f;
+                p.TorsoLeanZ = 4.0f;
+                p.HeadTiltZ = 14.0f;
+                p.LeadShoulderZ = 18.0f;
+                p.LeadElbowZ = 14.0f;
+                p.WeaponPitchZ = -105.0f;
+                p.RearShoulderZ = -32.0f;
+                p.RearElbowZ = 16.0f;
+                p.LeadHipZ = 10.0f;
+                p.LeadKneeZ = -16.0f;
+                p.RearHipZ = -4.0f;
+                p.RearKneeZ = -12.0f;
+                p.ScarfTrailZ = 12.0f;
+            }
+            break;
+        }
+
+        case FighterState::Victory:
+        {
+            p.UseFootIK = true;
+            p.RootOffsetY = 0.0f;
+            p.HipOffsetY = -0.06f + breathe * 0.01f;
+            p.LeadFootTarget = glm::vec2(0.32f, 0.0f);
+            p.RearFootTarget = glm::vec2(-0.30f, 0.0f);
+
+            if (m_StateTimer < 0.55f)
+            {
+                // Stage 1: Watches the defeated enemy fall
+                p.TorsoLeanZ = -8.0f;
+                p.HeadTiltZ = 10.0f;
+                p.LeadShoulderZ = 42.0f;
+                p.LeadElbowZ = 16.0f;
+                p.WeaponPitchZ = -145.0f;
+                p.RearShoulderZ = -32.0f;
+                p.RearElbowZ = 22.0f;
+                p.ScarfTrailZ = -8.0f;
+            }
+            else if (m_StateTimer < 1.55f)
+            {
+                // Stage 2: Dramatic overhead sword flaunt with 360° wrist flourish
+                float spin = glm::clamp((m_StateTimer - 0.55f) / 1.00f, 0.0f, 1.0f);
+                p.TorsoLeanZ = 8.0f;
+                p.HeadTiltZ = -8.0f;
+                p.LeadShoulderZ = glm::mix(42.0f, 152.0f, std::sin(spin * 3.14159f * 0.65f));
+                p.LeadElbowZ = 14.0f;
+                p.WeaponPitchZ = -145.0f + spin * 360.0f;
+                p.RearShoulderZ = -36.0f;
+                p.RearElbowZ = 24.0f;
+                p.ScarfTrailZ = -18.0f + breathe * 5.0f;
+            }
+            else if (m_StateTimer < 2.20f)
+            {
+                // Stage 3: Deliberate sweep down into the waist mayaan (scabbard)
+                p.TorsoLeanZ = -4.0f;
+                p.HeadTiltZ = 8.0f;
+                p.LeadShoulderZ = -22.0f;
+                p.LeadElbowZ = 78.0f;
+                p.WeaponPitchZ = 76.0f;
+                p.RearShoulderZ = -18.0f;
+                p.RearElbowZ = 42.0f;
+                p.ScarfTrailZ = -6.0f;
+            }
+            else
+            {
+                // Stage 4: Sword sheathed in mayaan — calm, stoic stance
+                p.TorsoLeanZ = 2.0f + breathe * 1.0f;
+                p.HeadTiltZ = -2.0f;
+                p.LeadShoulderZ = -14.0f;
+                p.LeadElbowZ = 44.0f;
+                p.WeaponPitchZ = 0.0f;
+                p.RearShoulderZ = -18.0f - breathe * 2.0f;
+                p.RearElbowZ = 16.0f;
+                p.ScarfTrailZ = -4.0f + breathe * 3.0f;
+            }
+            break;
+        }
         }
 
         return p;
@@ -1375,6 +1557,7 @@ namespace Ashburn
         FighterPose r{};
         r.UseFootIK = b.UseFootIK;
         r.BodySpinZ = glm::mix(a.BodySpinZ, b.BodySpinZ, t);
+        r.RootOffsetY = glm::mix(a.RootOffsetY, b.RootOffsetY, t);
         r.HipOffsetY = glm::mix(a.HipOffsetY, b.HipOffsetY, t);
         r.TorsoLeanZ = glm::mix(a.TorsoLeanZ, b.TorsoLeanZ, t);
         r.HeadTiltZ = glm::mix(a.HeadTiltZ, b.HeadTiltZ, t);

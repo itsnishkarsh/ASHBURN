@@ -514,13 +514,18 @@ namespace Ashburn
         if (m_SlowMoTimer > 0.0f)
         {
             m_SlowMoTimer = std::max(0.0f, m_SlowMoTimer - deltaTime);
-            simDt = deltaTime * 0.22f;
+            simDt = deltaTime * 0.28f;
         }
 
         for (size_t i = 0; i < m_Particles.size();)
         {
             m_Particles[i].Pos += m_Particles[i].Vel * simDt;
-            m_Particles[i].Vel.y -= 7.5f * simDt;
+            // Gentle upward float for golden soul-wisp particles, normal gravity for sparks
+            if (m_Particles[i].Vel.y > 0.0f && m_Particles[i].MaxLife > 0.8f)
+                m_Particles[i].Vel.y += 0.2f * simDt;
+            else
+                m_Particles[i].Vel.y -= 7.5f * simDt;
+
             m_Particles[i].Life -= simDt;
             if (m_Particles[i].Life <= 0.0f)
             {
@@ -544,11 +549,14 @@ namespace Ashburn
 
         if (m_RoundOver)
         {
-            if (m_SlowMoTimer > 0.0f)
-            {
-                m_Arjuna.Update(simDt, timeSeconds, m_Opponent.GetPosition().x);
-                m_Opponent.Update(simDt, timeSeconds, m_Arjuna.GetPosition().x);
-            }
+            // Keep updating both fighters so the loser collapses completely & winner flaunts + sheaths sword!
+            m_Arjuna.Update(simDt, timeSeconds, m_Opponent.GetPosition().x);
+            m_Opponent.Update(simDt, timeSeconds, m_Arjuna.GetPosition().x);
+
+            glm::vec3 dustPos;
+            if (m_Arjuna.ConsumeLandingDust(dustPos))   SpawnDustPuff(dustPos, 14);
+            if (m_Opponent.ConsumeLandingDust(dustPos)) SpawnDustPuff(dustPos, 14);
+
             UpdateDynamicCamera(deltaTime);
             return;
         }
@@ -557,6 +565,8 @@ namespace Ashburn
         if (m_RoundTimer <= 0.0f)
         {
             m_RoundOver = true;
+            if (m_Arjuna.GetHealth() >= m_Opponent.GetHealth()) m_Arjuna.TriggerVictory();
+            else                                                 m_Opponent.TriggerVictory();
             std::cout << "[ASHBURN] TIME OVER! Press R to duel again.\n";
             return;
         }
@@ -618,9 +628,29 @@ namespace Ashburn
         if (m_Arjuna.GetHealth() <= 0.0f || m_Opponent.GetHealth() <= 0.0f)
         {
             m_RoundOver = true;
-            m_SlowMoTimer = 1.65f;
+            m_SlowMoTimer = 0.85f;
             m_HitStopTimer = 0.14f;
-            m_CameraShake = 0.42f;
+            m_CameraShake = 0.36f;
+
+            Fighter& winner = (m_Arjuna.GetHealth() > 0.0f) ? m_Arjuna : m_Opponent;
+            Fighter& loser  = (m_Arjuna.GetHealth() > 0.0f) ? m_Opponent : m_Arjuna;
+            winner.TriggerVictory();
+
+            // Rising golden soul/prana wisps drifting upward from the fallen warrior
+            glm::vec3 soulOrigin = loser.GetPosition() + glm::vec3(0.0f, 1.05f, 0.08f);
+            for (int i = 0; i < 18; ++i)
+            {
+                float rx = (static_cast<float>(std::rand() % 200) / 100.0f - 1.0f) * 0.45f;
+                float ry = 0.75f + (static_cast<float>(std::rand() % 100) / 100.0f) * 1.15f;
+                float life = 1.25f + (static_cast<float>(std::rand() % 100) / 120.0f);
+                m_Particles.push_back({
+                    soulOrigin + glm::vec3(rx * 0.35f, 0.0f, 0.0f),
+                    glm::vec3(rx, ry, 0.0f),
+                    glm::vec3(1.0f, 0.94f, 0.72f),
+                    life, life, 0.055f
+                });
+            }
+
             std::cout << (m_Arjuna.GetHealth() > 0.0f
                 ? "[ASHBURN - KURUKSHETRA] ARJUNA PREVAILS! Press R to duel again.\n"
                 : "[ASHBURN - KURUKSHETRA] KARNA PREVAILS! Press R to duel again.\n");
@@ -679,21 +709,17 @@ namespace Ashburn
             drawCircle(wx, wy, radius * 0.24f, radius * 0.24f, zOff + 0.005f);
         };
 
-        // 1. Spoked Chariot Wheels
         drawSpokedWheel(0.02f, 0.74f, 0.74f, 0.095f, 8, 0.03f);
         drawSpokedWheel(-0.98f, 0.56f, 0.56f, 0.075f, 6, -0.02f);
 
-        // 2. Undercarriage & Deck
         drawBox(-0.18f, 0.80f, 2.55f, 0.16f, 0.0f, 0.01f);
         drawBox(-0.12f, 0.94f, 2.25f, 0.18f, 0.0f, 0.01f);
 
-        // 3. Curved Armored Front War-Prow
         drawBox(1.12f, 1.18f, 0.22f, 0.78f, -14.0f, 0.02f);
         drawBox(1.26f, 1.56f, 0.16f, 0.42f, -32.0f, 0.02f);
         drawCircle(1.36f, 1.72f, 0.11f, 0.09f, 0.02f);
         drawBox(1.32f, 0.58f, 0.62f, 0.10f, -26.0f, 0.01f);
 
-        // 4. Side Railing & Tailboard
         drawBox(-0.08f, 1.38f, 2.05f, 0.09f, 0.0f, 0.015f);
         for (int i = 0; i < 6; ++i)
         {
@@ -702,7 +728,6 @@ namespace Ashburn
         }
         drawBox(-1.26f, 1.16f, 0.18f, 0.72f, 12.0f, 0.015f);
 
-        // 5. Temple-Style Canopy Pillars
         const float pillarXs[4] = { -0.96f, -0.34f, 0.32f, 0.92f };
         for (int i = 0; i < 4; ++i)
         {
@@ -711,7 +736,6 @@ namespace Ashburn
             drawBox(pillarXs[i], 2.40f, thick * 2.1f, 0.10f, 0.0f, 0.008f);
         }
 
-        // 6. Chhatri Dome Roof & Kalasha Spire
         drawBox(-0.02f, 2.48f, 2.52f, 0.12f, 0.0f, 0.012f);
         drawBox(-1.28f, 2.54f, 0.28f, 0.08f, -24.0f, 0.012f);
         drawBox(1.24f,  2.54f, 0.28f, 0.08f, 24.0f, 0.012f);
@@ -721,7 +745,6 @@ namespace Ashburn
         drawBox(-0.02f, 3.36f, 0.09f, 0.34f, 0.0f, 0.012f);
         drawBox(-0.02f, 3.58f, 0.045f, 0.22f, 0.0f, 0.012f);
 
-        // 7. War Standard (Dhwaja) + Animated Waving Pennant
         float poleX = 0.94f;
         drawBox(poleX, 2.58f, 0.06f, 3.45f, 0.0f, 0.018f);
         drawBox(poleX, 4.38f, 0.09f, 0.24f, 0.0f, 0.018f);
@@ -888,7 +911,6 @@ namespace Ashburn
         m_SilhouetteShader.SetMat4("uProjection", projection);
         m_SilhouetteShader.SetVec3("uViewPos", camPos);
 
-        // Mahabharata War Chariot Walls framing both ends of the battlefield
         DrawChariotWall(-9.55f,  1, currentTime);
         DrawChariotWall( 9.55f, -1, currentTime);
 

@@ -34,7 +34,9 @@ namespace Ashburn
         AstralDash,
         Block,
         HitStun,
-        Knockdown
+        Knockdown,
+        Defeated,
+        Victory
     };
 
     enum class HitOutcome
@@ -61,6 +63,7 @@ namespace Ashburn
     {
         bool UseFootIK = true;
         float BodySpinZ = 0.0f;
+        float RootOffsetY = 0.0f;
         float HipOffsetY = 0.0f;
         float TorsoLeanZ = 0.0f;
         float HeadTiltZ = 0.0f;
@@ -137,6 +140,7 @@ namespace Ashburn
         void TriggerPunch(bool holdingDown = false);
         void TriggerKick(bool holdingDown = false);
         void TriggerAstralDash();
+        void TriggerVictory();
         void SetBlocking(bool blocking);
         void GainEnergy(float amount);
 
@@ -189,6 +193,7 @@ namespace Ashburn
         bool m_ComboQueued = false;
         bool m_LandedDustPending = false;
         bool m_HasSlamTriggered = false;
+        bool m_WeaponSheathed = false;
 
         bool m_StrikeActive = false;
         bool m_HasHitThisAttack = false;
