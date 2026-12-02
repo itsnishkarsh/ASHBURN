@@ -5,7 +5,6 @@
 #include "Renderer/HudRenderer.h"
 #include "Renderer/Mesh.h"
 #include "Renderer/Shader.h"
-#include "Renderer/SkinnedMesh.h"
 #include "Renderer/SpriteRenderer.h"
 #include "Renderer/Texture.h"
 #include "Scene/Scene.h"
@@ -32,17 +31,11 @@ namespace Ashburn
         float Size;
     };
 
-    struct FighterAnimTracker
+    struct CharacterTextures
     {
-        std::string CurrentClip = "idle";
-        std::string PrevClip = "idle";
-        float CurrentTime = 0.0f;
-        float PrevTime = 0.0f;
-        bool CurrentLoop = true;
-        bool PrevLoop = true;
-        float BlendTimer = 1.0f;
-        float BlendDuration = 0.12f;
-        std::vector<glm::mat4> BoneMatrices;
+        Texture Head, Torso, Coat, UpperArm, Forearm, Thigh, Calf, Foot, Weapon;
+        CharacterSpriteSet Set{};
+        void DestroyAll();
     };
 
     class Renderer
@@ -64,19 +57,20 @@ namespace Ashburn
     private:
         Shader m_LitShader;
         Shader m_SilhouetteShader;
-        Shader m_SkinnedShader;
+        Shader m_SpriteSilShader;
         HudRenderer m_Hud;
         SpriteRenderer m_SpriteRenderer;
-        SkinnedMesh m_ArjunaSkinned;
 
-        FighterAnimTracker m_ArjunaAnim;
-        FighterAnimTracker m_KarnaAnim;
+        unsigned int m_SpriteQuadVAO = 0;
+        unsigned int m_SpriteQuadVBO = 0;
+
+        CharacterTextures m_ArjunaSprites;
+        CharacterTextures m_KarnaSprites;
 
         Mesh m_CubeMesh;
         Mesh m_ArjunaBladeMesh;
         Mesh m_KarnaBladeMesh;
 
-        // Fallback 2D Anatomical Meshes
         Mesh m_HeadProfileMesh;
         Mesh m_Torso2DMesh;
         Mesh m_Dhoti2DMesh;
@@ -89,11 +83,7 @@ namespace Ashburn
         ShadowAnatomyMeshes m_ShadowAnatomy{};
 
         Texture m_KurukshetraBg;
-        Texture m_ArjunaPortrait;
-        Texture m_KarnaPortrait;
         bool m_HasKurukshetraBg = false;
-        bool m_HasArjunaPortrait = false;
-        bool m_HasKarnaPortrait = false;
 
         Scene m_Scene;
         Fighter m_Arjuna;
@@ -106,19 +96,39 @@ namespace Ashburn
         int m_ScreenHeight = 720;
         float m_AspectRatio = 1280.0f / 720.0f;
 
+        float m_CamX = 0.0f;
+        float m_CamY = -0.02f;
+        float m_CamZ = 6.00f;
+
         float m_LastFrameTime = 0.0f;
+        float m_RoundTimer = 99.0f;
         float m_AIDecisionTimer = 0.0f;
-        int m_AIMode = 0; // 0 = Hold/Read, 1 = Approach, 2 = Retreat/Space, 3 = Guard
+        int m_AIMode = 0;
+        bool m_AIQueuedCounter = false;
         float m_HitStopTimer = 0.0f;
+        float m_SlowMoTimer = 0.0f;
         float m_CameraShake = 0.0f;
         bool m_RoundOver = false;
         bool m_Initialized = false;
 
+        bool m_PrevJ = false;
+        bool m_PrevK = false;
+        bool m_PrevI = false;
+        bool m_PrevU = false;
+        bool m_PrevSpace = false;
+        bool m_PrevUp = false;
+
+        void InitSpriteQuad();
+        void LoadCharacterSprites(CharacterTextures& outTex, const std::string& folder);
         void ResetDuel();
-        void UpdateFighterAnimation(const Fighter& fighter, FighterAnimTracker& tracker, float deltaTime);
+        void UpdateDynamicCamera(float deltaTime);
         void UpdateKarnaAI(float deltaTime);
-        void SpawnHitSparks(const glm::vec3& origin, const glm::vec3& color, int count);
+        void ResolveStrike(Fighter& attacker, Fighter& defender, const glm::vec3& sparkColor, bool isPlayerAttack);
+        void SpawnHitSparks(const glm::vec3& origin, const glm::vec3& color, int count, float speedScale = 1.0f);
+        void SpawnDustPuff(const glm::vec3& origin, int count = 10);
         void DrawChapterBackdrop();
+        void DrawChariotWall(float worldX, int facingDir, float timeSeconds);
+        void DrawJaggedGround(const glm::mat4& viewProj);
         void DrawFallbackKurukshetraBackdrop(float w, float h, float tSec);
         void DrawDuelHUD();
     };

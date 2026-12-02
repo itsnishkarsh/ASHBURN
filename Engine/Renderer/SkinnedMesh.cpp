@@ -1,6 +1,7 @@
 #include "Renderer/SkinnedMesh.h"
 
 #include <glad/gl.h>
+#include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 #include <ufbx.h>
 
@@ -22,7 +23,6 @@ namespace Ashburn
             return res;
         }
 
-        // Strips Mixamo prefixes like "mixamorig:" or "mixamorig1:" so clips always match
         std::string StripBonePrefix(const std::string& name)
         {
             size_t colon = name.find_last_of(':');
@@ -218,6 +218,38 @@ namespace Ashburn
             m_Clips[defaultClipName] = std::move(clip);
         }
 
+        // Auto-measure rendered height on frame 0 and normalize to 1.75m tall with feet at y = 0
+        m_NormalizeMat = glm::mat4(1.0f);
+        std::vector<glm::mat4> initBones;
+        EvaluatePose(defaultClipName, 0.0f, true, initBones);
+
+        if (!initBones.empty())
+        {
+            float minY = 1e9f;
+            float maxY = -1e9f;
+            for (const auto& v : vertices)
+            {
+                glm::mat4 skinMat =
+                    initBones[v.BoneIDs.x] * v.Weights.x +
+                    initBones[v.BoneIDs.y] * v.Weights.y +
+                    initBones[v.BoneIDs.z] * v.Weights.z +
+                    initBones[v.BoneIDs.w] * v.Weights.w;
+                glm::vec4 p = skinMat * glm::vec4(v.Position, 1.0f);
+                minY = std::min(minY, p.y);
+                maxY = std::max(maxY, p.y);
+            }
+
+            float rawHeight = maxY - minY;
+            if (rawHeight > 0.0001f)
+            {
+                float scale = 1.75f / rawHeight;
+                m_NormalizeMat = glm::scale(glm::mat4(1.0f), glm::vec3(scale)) *
+                                 glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, -minY, 0.0f));
+                std::cout << "[SkinnedMesh] '" << filepath << "' raw height=" << rawHeight
+                          << "m -> auto-normalized to 1.75m\n";
+            }
+        }
+
         std::cout << "[SkinnedMesh] Loaded base '" << filepath << "' (" << vertices.size() << " verts, "
                   << m_Bones.size() << " bones)\n";
         return true;
@@ -272,7 +304,7 @@ namespace Ashburn
         bool loop,
         std::vector<glm::mat4>& outBoneMatrices) const
     {
-        outBoneMatrices.assign(m_Bones.size(), glm::mat4(1.0f));
+        outBoneMatrices.assign(m_Bones.size(), m_NormalizeMat);
         if (m_Bones.empty()) return;
 
         auto it = m_Clips.find(clipName);
@@ -293,7 +325,6 @@ namespace Ashburn
         ufbx_scene* evalScene = ufbx_evaluate_scene(clip.Scene, clip.Anim, evalTime, nullptr, nullptr);
         if (!evalScene) return;
 
-        // Find Hips horizontal (X, Z) root motion offset so we can lock the fighter in place
         glm::vec3 rootOffset(0.0f);
         for (size_t i = 1; i < m_Bones.size(); ++i)
         {
@@ -309,17 +340,16 @@ namespace Ashburn
             }
         }
 
-        outBoneMatrices[0] = glm::mat4(1.0f);
+        outBoneMatrices[0] = m_NormalizeMat;
         for (size_t i = 1; i < m_Bones.size(); ++i)
         {
             int nodeId = clip.BoneToNodeId[i];
             if (nodeId >= 0 && static_cast<size_t>(nodeId) < evalScene->nodes.count)
             {
                 glm::mat4 worldMat = UfbxToGlm(evalScene->nodes.data[nodeId]->node_to_world);
-                // Strip horizontal root motion so Mixamo attacks/walks never fly off-screen
                 worldMat[3].x -= rootOffset.x;
                 worldMat[3].z -= rootOffset.z;
-                outBoneMatrices[i] = worldMat * m_Bones[i].InverseBindMatrix;
+                outBoneMatrices[i] = m_NormalizeMat * worldMat * m_Bones[i].InverseBindMatrix;
             }
         }
 
@@ -347,7 +377,7 @@ namespace Ashburn
         EvaluatePose(fromClip, fromTime, fromLoop, fromMats);
         EvaluatePose(toClip, toTime, toLoop, toMats);
 
-        outBoneMatrices.resize(m_Bones.size(), glm::mat4(1.0f));
+        outBoneMatrices.resize(m_Bones.size(), m_NormalizeMat);
         float a = glm::clamp(blendAlpha, 0.0f, 1.0f);
         for (size_t i = 0; i < m_Bones.size(); ++i)
         {
@@ -395,6 +425,7 @@ namespace Ashburn
         m_EBO = 0;
         m_IndexCount = 0;
         m_BaseScene = nullptr;
+        m_NormalizeMat = glm::mat4(1.0f);
         m_Bones.clear();
     }
 }

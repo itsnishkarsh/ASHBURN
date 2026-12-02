@@ -2,9 +2,10 @@
 
 #include "Renderer/Mesh.h"
 #include "Renderer/Shader.h"
+#include "Renderer/Texture.h"
 
-#include <deque>
 #include <glm/glm.hpp>
+#include <deque>
 #include <string>
 
 namespace Ashburn
@@ -20,44 +21,64 @@ namespace Ashburn
         Idle,
         MoveForward,
         MoveBackward,
+        Crouch,
+        Jump,
+        Backflip,
+        FrontFlipSlam,
         SlashCombo,
-        RoundhouseKick,
+        LowSlash,
+        AirSlash,
+        KickCombo,
+        LowSweep,
+        JumpKick,
         AstralDash,
         Block,
-        HitStun
+        HitStun,
+        Knockdown
+    };
+
+    enum class HitOutcome
+    {
+        None,
+        Hit,
+        Blocked,
+        Parried
+    };
+
+    struct StrikeInfo
+    {
+        glm::vec3 WorldPos{ 0.0f };
+        float Radius = 1.25f;
+        float Damage = 10.0f;
+        float Knockback = 4.0f;
+        bool CausesKnockdown = false;
+        bool IsHigh = false;
+        bool IsLow = false;
+        bool IsHeavy = false;
     };
 
     struct FighterPose
     {
+        bool UseFootIK = true;
+        float BodySpinZ = 0.0f;
         float HipOffsetY = 0.0f;
-        float PelvisTwistY = 0.0f;
         float TorsoLeanZ = 0.0f;
-        float TorsoTwistY = 0.0f;
         float HeadTiltZ = 0.0f;
-
         float LeadShoulderZ = 0.0f;
-        float LeadShoulderX = 0.0f;
         float LeadElbowZ = 0.0f;
         float WeaponPitchZ = 0.0f;
-        float WeaponRollX = 0.0f;
-
         float RearShoulderZ = 0.0f;
         float RearElbowZ = 0.0f;
-
         float LeadHipZ = 0.0f;
         float LeadKneeZ = 0.0f;
-
         float RearHipZ = 0.0f;
         float RearKneeZ = 0.0f;
-
+        glm::vec2 LeadFootTarget{ 0.45f, 0.0f };
+        glm::vec2 RearFootTarget{ -0.45f, 0.0f };
         float ScarfTrailZ = 0.0f;
-
-        bool UseFootIK = true;
-        glm::vec2 LeadFootTarget{ 0.30f, 0.0f };
-        glm::vec2 RearFootTarget{ -0.28f, 0.0f };
     };
 
-    struct BladeTrailSample
+    struct SwordTrailSample
     {
         glm::vec3 HiltWorld;
         glm::vec3 TipWorld;
@@ -79,11 +100,25 @@ namespace Ashburn
         const Mesh* Box = nullptr;
     };
 
+    struct CharacterSpriteSet
+    {
+        Shader* SpriteShader = nullptr;
+        unsigned int QuadVAO = 0;
+
+        const Texture* Head = nullptr;
+        const Texture* Torso = nullptr;
+        const Texture* Coat = nullptr;
+        const Texture* UpperArm = nullptr;
+        const Texture* Forearm = nullptr;
+        const Texture* Thigh = nullptr;
+        const Texture* Calf = nullptr;
+        const Texture* Foot = nullptr;
+        const Texture* Weapon = nullptr;
+    };
+
     class Fighter
     {
     public:
-        Fighter() = default;
-
         void Initialize(
             const std::string& name,
             CharacterArchetype archetype,
@@ -95,44 +130,50 @@ namespace Ashburn
         void EquipWeapon(const Mesh* weaponMesh, float bladeLength, float strikeReach);
 
         void Move(float direction, float deltaTime);
-        void TriggerPunch();
-        void TriggerKick();
+        void SetCrouching(bool crouching);
+        void TriggerJump(float moveDir);
+        void TriggerBackflip();
+        void TriggerFrontFlipSlam();
+        void TriggerPunch(bool holdingDown = false);
+        void TriggerKick(bool holdingDown = false);
         void TriggerAstralDash();
         void SetBlocking(bool blocking);
-        void TakeHit(float damage, float knockbackDir);
         void GainEnergy(float amount);
 
+        HitOutcome TakeHit(const StrikeInfo& strike, float knockbackDir);
+        void ApplyParryStagger(float knockbackDir);
+
         void Update(float deltaTime, float timeSeconds, float opponentX);
-        void DrawSilhouette(Shader& silShader, const ShadowAnatomyMeshes& anatomy) const;
+        void DrawSilhouette(
+            Shader& silShader,
+            const ShadowAnatomyMeshes& anatomy,
+            const CharacterSpriteSet* sprites = nullptr) const;
 
-        glm::vec3 GetPosition() const { return m_Position; }
-        glm::vec3 GetActiveStrikeWorldPos() const { return m_ActiveStrikeWorldPos; }
-        float GetStrikeRadius() const { return m_StrikeRadius; }
-        bool IsStrikeActive() const { return m_StrikeActive && !m_HasHitThisAttack; }
-        void MarkAttackLanded() { m_HasHitThisAttack = true; }
-
+        const glm::vec3& GetPosition() const { return m_Position; }
+        FighterState GetState() const { return m_State; }
+        int GetFacing() const { return m_Facing; }
         int GetComboStep() const { return m_ComboStep; }
         float GetHealth() const { return m_Health; }
         float GetMaxHealth() const { return m_MaxHealth; }
         float GetAstraEnergy() const { return m_AstraEnergy; }
-        float GetMaxAstraEnergy() const { return m_MaxAstra; }
-        FighterState GetState() const { return m_State; }
-        int GetFacing() const { return m_Facing; }
+        bool IsAirborne() const { return m_Position.y > m_GroundY + 0.02f; }
+        bool IsInvulnerable() const;
+        bool IsAttacking() const;
+
+        bool IsStrikeActive() const { return m_StrikeActive && !m_HasHitThisAttack; }
+        void MarkAttackLanded() { m_HasHitThisAttack = true; }
+        StrikeInfo GetStrikeInfo() const;
+
+        bool ConsumeLandingDust(glm::vec3& outPos);
 
     private:
         std::string m_Name;
         CharacterArchetype m_Archetype = CharacterArchetype::Arjuna;
-        glm::vec3 m_Position{ 0.0f, -1.28f, 0.0f };
+        glm::vec3 m_Position{ 0.0f };
+        float m_GroundY = -1.30f;
         int m_Facing = 1;
-
-        glm::vec3 m_RimColor{ 0.25f, 0.72f, 1.0f };
-        glm::vec3 m_EnergyColor{ 0.35f, 0.88f, 1.0f };
-        float m_HitFlashTimer = 0.0f;
-
-        const Mesh* m_WeaponMesh = nullptr;
-        float m_BladeLength = 1.05f;
-        float m_StrikeReach = 1.35f;
-        float m_StrikeRadius = 1.00f;
+        glm::vec3 m_RimColor{ 1.0f };
+        glm::vec3 m_EnergyColor{ 1.0f };
 
         float m_Health = 100.0f;
         float m_MaxHealth = 100.0f;
@@ -141,31 +182,42 @@ namespace Ashburn
 
         FighterState m_State = FighterState::Idle;
         float m_StateTimer = 0.0f;
+        float m_BlockTimer = 0.0f;
         float m_VelocityX = 0.0f;
+        float m_VelocityY = 0.0f;
         int m_ComboStep = 0;
         bool m_ComboQueued = false;
+        bool m_LandedDustPending = false;
+        bool m_HasSlamTriggered = false;
 
-        glm::vec3 m_EchoOriginPos{ 0.0f };
-        FighterPose m_EchoPose{};
-        float m_EchoTimer = 0.0f;
-
-        FighterPose m_CurrentPose{};
-        glm::vec3 m_ActiveStrikeWorldPos{ 0.0f };
-        glm::vec3 m_LatestHiltWorld{ 0.0f };
-        glm::vec3 m_LatestTipWorld{ 0.0f };
         bool m_StrikeActive = false;
         bool m_HasHitThisAttack = false;
+        float m_StrikeRadius = 1.25f;
 
-        std::deque<BladeTrailSample> m_TrailSamples;
+        const Mesh* m_WeaponMesh = nullptr;
+        float m_BladeLength = 1.2f;
+        float m_StrikeReach = 1.4f;
 
+        float m_HitFlashTimer = 0.0f;
+        float m_EchoTimer = 0.0f;
+        glm::vec3 m_EchoOriginPos{ 0.0f };
+        FighterPose m_EchoPose{};
+
+        FighterPose m_CurrentPose{};
+        std::deque<SwordTrailSample> m_TrailSamples;
+        glm::vec3 m_LatestHiltWorld{ 0.0f };
+        glm::vec3 m_LatestTipWorld{ 0.0f };
+
+        bool CanActGrounded() const;
+        void SpawnEcho();
         void ComputeSwordWorldPoints(const FighterPose& pose, glm::vec3& outHilt, glm::vec3& outTip) const;
         void RenderShadowRig(
             Shader& silShader,
             const ShadowAnatomyMeshes& anatomy,
+            const CharacterSpriteSet* sprites,
             const glm::vec3& rootPos,
             const FighterPose& pose,
             bool isGhostEcho) const;
-
         FighterPose GetTargetPose(float timeSeconds) const;
         static FighterPose LerpPose(const FighterPose& a, const FighterPose& b, float t);
     };

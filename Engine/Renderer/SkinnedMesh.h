@@ -76,6 +76,7 @@ namespace Ashburn
         ufbx_scene* m_BaseScene = nullptr;
         std::vector<BoneInfo> m_Bones;
         std::unordered_map<std::string, AnimClip> m_Clips;
+        glm::mat4 m_NormalizeMat{ 1.0f };
 
         unsigned int m_VAO = 0;
         unsigned int m_VBO = 0;
