@@ -35,6 +35,7 @@ namespace Ashburn
         Block,
         HitStun,
         Knockdown,
+        SuryaAwakening,
         Defeated,
         Victory
     };
@@ -143,6 +144,7 @@ namespace Ashburn
         void TriggerVictory();
         void SetBlocking(bool blocking);
         void GainEnergy(float amount);
+        void SetHealth(float hp) { m_Health = glm::clamp(hp, 0.0f, m_MaxHealth); }
 
         HitOutcome TakeHit(const StrikeInfo& strike, float knockbackDir);
         void ApplyParryStagger(float knockbackDir);
@@ -164,6 +166,16 @@ namespace Ashburn
         bool IsInvulnerable() const;
         bool IsAttacking() const;
 
+        bool IsWrathActive() const { return m_WrathActive; }
+        bool IsAwakening() const { return m_State == FighterState::SuryaAwakening; }
+        bool IsSuryaAscending() const { return m_State == FighterState::SuryaAwakening; }
+        float GetSuryaAscensionProgress() const;
+        float GetWrathTimer() const { return m_WrathTimer; }
+        float GetWrathDuration() const { return m_WrathDuration; }
+
+        bool ConsumeSuryaTriggered();
+        bool ConsumeSuryaExpired();
+
         bool IsStrikeActive() const { return m_StrikeActive && !m_HasHitThisAttack; }
         void MarkAttackLanded() { m_HasHitThisAttack = true; }
         StrikeInfo GetStrikeInfo() const;
@@ -172,7 +184,7 @@ namespace Ashburn
 
     private:
         std::string m_Name;
-        CharacterArchetype m_Archetype = CharacterArchetype::Arjuna;
+        CharacterArchetype m_Archetype = CharacterArchetype::RivalWarrior;
         glm::vec3 m_Position{ 0.0f };
         float m_GroundY = -1.30f;
         int m_Facing = 1;
@@ -194,6 +206,13 @@ namespace Ashburn
         bool m_LandedDustPending = false;
         bool m_HasSlamTriggered = false;
         bool m_WeaponSheathed = false;
+
+        bool m_WrathUsedThisRound = false;
+        bool m_WrathActive = false;
+        float m_WrathTimer = 0.0f;
+        float m_WrathDuration = 15.0f; // Exactly 15 seconds of final battle
+        bool m_SuryaTriggeredEvent = false;
+        bool m_SuryaExpiredEvent = false;
 
         bool m_StrikeActive = false;
         bool m_HasHitThisAttack = false;

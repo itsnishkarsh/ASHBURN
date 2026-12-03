@@ -31,6 +31,15 @@ namespace Ashburn
         float Size;
     };
 
+    struct BloodDrop
+    {
+        glm::vec3 Pos;
+        glm::vec3 Vel;
+        float Size;
+        bool Landed;
+        float Life;
+    };
+
     struct CharacterTextures
     {
         Texture Head, Torso, Coat, UpperArm, Forearm, Thigh, Calf, Foot, Weapon;
@@ -91,6 +100,7 @@ namespace Ashburn
 
         ArenaChapter m_CurrentChapter = ArenaChapter::Chapter1_Kurukshetra_Karna;
         std::vector<SparkParticle> m_Particles;
+        std::vector<BloodDrop> m_BloodDrops;
 
         int m_ScreenWidth = 1280;
         int m_ScreenHeight = 720;
@@ -105,10 +115,29 @@ namespace Ashburn
         float m_AIDecisionTimer = 0.0f;
         int m_AIMode = 0;
         bool m_AIQueuedCounter = false;
+
+        int m_ArjunaWins = 0;
+        int m_KarnaWins = 0;
+        int m_CurrentRound = 1;
+        float m_ArjunaCarryHealth = 110.0f;
+        float m_RoundIntroTimer = 0.0f;
+        float m_RoundEndTimer = 0.0f;
+        bool m_RoundOver = false;
+        bool m_MatchOver = false;
+        std::string m_BannerText;
+
+        float m_ArjunaDisplayHealth = 110.0f;
+        float m_KarnaDisplayHealth = 100.0f;
+
+        int m_ArjunaCombo = 0;
+        float m_ArjunaComboTimer = 0.0f;
+        int m_KarnaCombo = 0;
+        float m_KarnaComboTimer = 0.0f;
+        float m_ComboSlowMoTimer = 0.0f;
+
         float m_HitStopTimer = 0.0f;
         float m_SlowMoTimer = 0.0f;
         float m_CameraShake = 0.0f;
-        bool m_RoundOver = false;
         bool m_Initialized = false;
 
         bool m_PrevJ = false;
@@ -120,11 +149,13 @@ namespace Ashburn
 
         void InitSpriteQuad();
         void LoadCharacterSprites(CharacterTextures& outTex, const std::string& folder);
-        void ResetDuel();
+        void ResetMatch();
+        void StartRound(bool preserveArjunaHealth);
         void UpdateDynamicCamera(float deltaTime);
         void UpdateKarnaAI(float deltaTime);
         void ResolveStrike(Fighter& attacker, Fighter& defender, const glm::vec3& sparkColor, bool isPlayerAttack);
         void SpawnHitSparks(const glm::vec3& origin, const glm::vec3& color, int count, float speedScale = 1.0f);
+        void SpawnBloodDrops(const glm::vec3& origin, float hitDir, int count);
         void SpawnDustPuff(const glm::vec3& origin, int count = 10);
         void DrawChapterBackdrop();
         void DrawChariotWall(float worldX, int facingDir, float timeSeconds);
