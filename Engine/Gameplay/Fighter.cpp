@@ -226,6 +226,28 @@ namespace Ashburn
         m_TrailSamples.clear();
     }
 
+    void Fighter::TriggerKneelDefeat()
+    {
+        m_State = FighterState::KneelDefeat;
+        m_StateTimer = 0.0f;
+        m_StrikeActive = false;
+        m_VelocityX = 0.0f;
+        m_VelocityY = 0.0f;
+        m_Position.y = m_GroundY;
+        m_TrailSamples.clear();
+    }
+
+    void Fighter::TriggerExecuteFinisher()
+    {
+        m_HasWeapon = true;
+        m_WeaponSheathed = false;
+        m_State = FighterState::ExecuteFinisher;
+        m_StateTimer = 0.0f;
+        m_StrikeActive = false;
+        m_VelocityX = 0.0f;
+        m_TrailSamples.clear();
+    }
+
     bool Fighter::CanActGrounded() const
     {
         return (m_State == FighterState::Idle ||
@@ -236,7 +258,9 @@ namespace Ashburn
 
     bool Fighter::IsInvulnerable() const
     {
-        if (m_State == FighterState::Defeated || m_State == FighterState::Victory || m_State == FighterState::SuryaAwakening)
+        if (m_State == FighterState::Defeated || m_State == FighterState::Victory ||
+            m_State == FighterState::SuryaAwakening || m_State == FighterState::KneelDefeat ||
+            m_State == FighterState::ExecuteFinisher)
             return true;
         if (m_State == FighterState::Backflip && m_StateTimer >= 0.05f && m_StateTimer <= 0.42f)
             return true;
@@ -361,7 +385,6 @@ namespace Ashburn
         {
             if (holdingDown || m_State == FighterState::Crouch)
             {
-                // Pressing DOWN + J near your dropped sword picks it up!
                 if (!m_HasWeapon && TryPickupWeapon()) return;
 
                 m_State = FighterState::LowSlash;
@@ -482,7 +505,6 @@ namespace Ashburn
 
         if (m_WrathActive)
         {
-            // Completely invincible during the 15-second Surya-Kavacha wrath!
             m_HitFlashTimer = 0.05f;
             return HitOutcome::Blocked;
         }
@@ -524,7 +546,6 @@ namespace Ashburn
         m_HitFlashTimer = strike.IsHeavy ? 0.18f : 0.12f;
         GainEnergy(14.0f);
 
-        // Fair disarm system: 3+ hit combo or heavy knockdown drops your weapon!
         if (m_HasWeapon && (attackerComboCount >= 3 || (strike.CausesKnockdown && strike.IsHeavy)))
         {
             DropWeapon(knockbackDir);
@@ -532,7 +553,7 @@ namespace Ashburn
 
         if (m_Health <= 0.0f)
         {
-            DropWeapon(knockbackDir); // Weapon always falls off naturally on defeat
+            DropWeapon(knockbackDir);
             m_State = FighterState::Defeated;
             m_VelocityX = knockbackDir * 1.85f;
             m_VelocityY = 0.0f;
@@ -671,12 +692,10 @@ namespace Ashburn
         if (m_EchoTimer > 0.0f) m_EchoTimer = std::max(0.0f, m_EchoTimer - deltaTime);
         if (m_State == FighterState::Block) m_BlockTimer += deltaTime;
 
-        // Dropped weapon gravity & bounce physics
         if (!m_HasWeapon)
         {
             if (m_State == FighterState::SuryaAwakening)
             {
-                // During resurrection, Karna's sword magically levitates back into his hand!
                 m_DroppedWeaponPos = glm::mix(m_DroppedWeaponPos, m_LatestHiltWorld, 1.0f - std::exp(-3.5f * deltaTime));
                 m_DroppedWeaponRot = glm::mix(m_DroppedWeaponRot, 0.0f, 1.0f - std::exp(-4.0f * deltaTime));
                 if (m_StateTimer >= 3.2f) m_HasWeapon = true;
@@ -697,7 +716,6 @@ namespace Ashburn
             }
             else
             {
-                // Settle flat on the battlefield dirt
                 m_DroppedWeaponPos.y = m_GroundY + 0.06f;
                 m_DroppedWeaponVel = glm::vec3(0.0f);
                 m_DroppedWeaponRot = glm::mix(m_DroppedWeaponRot, 88.0f, 1.0f - std::exp(-10.0f * deltaTime));
@@ -705,7 +723,6 @@ namespace Ashburn
             m_DroppedWeaponPos.x = glm::clamp(m_DroppedWeaponPos.x, -kArenaHalfWidth + 0.3f, kArenaHalfWidth - 0.3f);
         }
 
-        // 15-second unbeatable Surya-Kavacha Wrath countdown
         if (m_WrathActive)
         {
             m_WrathTimer -= deltaTime;
@@ -760,7 +777,8 @@ namespace Ashburn
         if (!IsAttacking() && m_State != FighterState::Backflip &&
             m_State != FighterState::Knockdown && m_State != FighterState::Defeated &&
             m_State != FighterState::Victory && m_State != FighterState::SuryaAwakening &&
-            m_State != FighterState::PickingUp)
+            m_State != FighterState::PickingUp && m_State != FighterState::KneelDefeat &&
+            m_State != FighterState::ExecuteFinisher)
         {
             float dx = opponentX - m_Position.x;
             if (std::abs(dx) > 0.08f)
@@ -776,10 +794,8 @@ namespace Ashburn
         {
             m_StrikeActive = false;
             float prog = glm::clamp(m_StateTimer / kAwakeningDuration, 0.0f, 1.0f);
-            // Gradually turn Kavacha chestplate golden-yellow as he floats!
             m_KavachaGlow = glm::clamp((prog - 0.15f) / 0.65f, 0.0f, 1.0f);
 
-            // Smooth levitation up to +1.55f height, hold, then descend gracefully
             if (m_StateTimer < 3.60f)
             {
                 float lift = std::sin(glm::clamp(m_StateTimer / 2.60f, 0.0f, 1.0f) * 1.5708f);
@@ -974,13 +990,12 @@ namespace Ashburn
             m_StrikeActive = false;
         }
 
-        // Smooth, framerate-independent exponential damping for natural fluid motion
         FighterPose target = GetTargetPose(timeSeconds);
         float blendRate = 16.0f;
-        if (IsAttacking() || m_State == FighterState::Backflip) blendRate = 28.0f;
-        else if (m_State == FighterState::Defeated)             blendRate = 5.5f;
-        else if (m_State == FighterState::Victory)              blendRate = 9.0f;
-        else if (m_State == FighterState::SuryaAwakening)       blendRate = 4.5f;
+        if (IsAttacking() || m_State == FighterState::Backflip || m_State == FighterState::ExecuteFinisher) blendRate = 28.0f;
+        else if (m_State == FighterState::Defeated || m_State == FighterState::KneelDefeat)                  blendRate = 5.5f;
+        else if (m_State == FighterState::Victory)                                                           blendRate = 9.0f;
+        else if (m_State == FighterState::SuryaAwakening)                                                    blendRate = 4.5f;
 
         float t = 1.0f - std::exp(-blendRate * deltaTime);
         m_CurrentPose = LerpPose(m_CurrentPose, target, t);
@@ -995,7 +1010,7 @@ namespace Ashburn
         bool emitTrail = m_HasWeapon &&
                          (m_State == FighterState::SlashCombo || m_State == FighterState::LowSlash ||
                           m_State == FighterState::AirSlash || m_State == FighterState::FrontFlipSlam ||
-                          m_State == FighterState::AstralDash ||
+                          m_State == FighterState::AstralDash || m_State == FighterState::ExecuteFinisher ||
                           (m_State == FighterState::Victory && m_StateTimer >= 0.55f && m_StateTimer <= 1.55f));
 
         if (emitTrail && deltaTime > 0.0005f)
@@ -1046,7 +1061,6 @@ namespace Ashburn
             }
         }
 
-        // Draw dropped weapon lying on the battlefield dirt (if disarmed / fallen)
         if (!m_HasWeapon)
         {
             bool isKarna = (m_Archetype == CharacterArchetype::RivalWarrior);
@@ -1188,8 +1202,6 @@ namespace Ashburn
             anatomy.Dhoti->Draw();
         }
 
-        // --- TORSO & GRADUAL GOLDEN KAVACHA ARMOUR ---
-        // Gradually blends Karna's torso PNG from pitch-black to glowing golden-yellow!
         glm::vec3 torsoColor = bodyColor;
         if (isKarna && m_KavachaGlow > 0.01f && !isGhostEcho)
         {
@@ -1235,7 +1247,6 @@ namespace Ashburn
         silShader.SetMat4("uModel", leadElbow * Make2DTransform(glm::vec2(0.0f), 0.0f, glm::vec2(bulk, 1.0f)));
         anatomy.Forearm->Draw();
 
-        // Only draw weapon in hand/scabbard if the fighter currently holds it!
         if (m_HasWeapon)
         {
             glm::mat4 weaponSocket;
@@ -1317,7 +1328,6 @@ namespace Ashburn
         }
 
         case FighterState::PickingUp:
-            // Realistic crouch & reach down to grab the dropped blade off the dirt
             p.HipOffsetY = -0.52f;
             p.TorsoLeanZ = -48.0f;
             p.HeadTiltZ = 24.0f;
@@ -1666,14 +1676,12 @@ namespace Ashburn
         }
 
         case FighterState::SuryaAwakening:
-        {
-            // Floating divine levitation pose bathed in solar light
             p.UseFootIK = false;
             p.BodySpinZ = 0.0f;
             p.RootOffsetY = 0.0f;
             p.HipOffsetY = 0.0f;
             p.TorsoLeanZ = 16.0f;
-            p.HeadTiltZ = -24.0f; // Head tilted back toward the sunbeam
+            p.HeadTiltZ = -24.0f;
             p.LeadShoulderZ = 48.0f;
             p.LeadElbowZ = 22.0f;
             p.WeaponPitchZ = -140.0f;
@@ -1684,6 +1692,58 @@ namespace Ashburn
             p.RearHipZ = -14.0f;
             p.RearKneeZ = -26.0f;
             p.ScarfTrailZ = -24.0f + breathe * 8.0f;
+            break;
+
+        case FighterState::KneelDefeat:
+            p.UseFootIK = false;
+            p.BodySpinZ = 0.0f;
+            p.RootOffsetY = -0.22f;
+            p.HipOffsetY = -0.36f;
+            p.TorsoLeanZ = -28.0f + breathe * 1.5f;
+            p.HeadTiltZ = -36.0f;
+            p.LeadShoulderZ = -18.0f;
+            p.LeadElbowZ = 22.0f;
+            p.RearShoulderZ = -26.0f;
+            p.RearElbowZ = 18.0f;
+            p.LeadHipZ = 56.0f;
+            p.LeadKneeZ = -118.0f;
+            p.RearHipZ = 34.0f;
+            p.RearKneeZ = -122.0f;
+            p.ScarfTrailZ = 10.0f;
+            break;
+
+        case FighterState::ExecuteFinisher:
+        {
+            bool windup = (m_StateTimer < 0.55f);
+            p.UseFootIK = true;
+            p.RootOffsetY = 0.0f;
+            if (windup)
+            {
+                p.HipOffsetY = -0.10f;
+                p.TorsoLeanZ = 14.0f;
+                p.HeadTiltZ = -6.0f;
+                p.LeadShoulderZ = 162.0f;
+                p.LeadElbowZ = 18.0f;
+                p.WeaponPitchZ = -152.0f;
+                p.RearShoulderZ = 72.0f;
+                p.RearElbowZ = 36.0f;
+                p.LeadFootTarget = glm::vec2(0.46f, 0.0f);
+                p.RearFootTarget = glm::vec2(-0.44f, 0.0f);
+            }
+            else
+            {
+                p.HipOffsetY = -0.34f;
+                p.TorsoLeanZ = -40.0f;
+                p.HeadTiltZ = 26.0f;
+                p.LeadShoulderZ = 48.0f;
+                p.LeadElbowZ = 4.0f;
+                p.WeaponPitchZ = -58.0f;
+                p.RearShoulderZ = -96.0f;
+                p.RearElbowZ = 14.0f;
+                p.LeadFootTarget = glm::vec2(0.68f, 0.0f);
+                p.RearFootTarget = glm::vec2(-0.56f, 0.0f);
+            }
+            p.ScarfTrailZ = windup ? -12.0f : -58.0f;
             break;
         }
 

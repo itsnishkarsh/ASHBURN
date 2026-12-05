@@ -37,6 +37,8 @@ namespace Ashburn
         Knockdown,
         PickingUp,
         SuryaAwakening,
+        KneelDefeat,
+        ExecuteFinisher,
         Defeated,
         Victory
     };
@@ -143,14 +145,16 @@ namespace Ashburn
         void TriggerKick(bool holdingDown = false);
         void TriggerAstralDash();
         void TriggerVictory();
+        void TriggerKneelDefeat();
+        void TriggerExecuteFinisher();
         void ForceUnsheatheIdle();
         void TriggerSuryaAscension();
         void SetBlocking(bool blocking);
         void GainEnergy(float amount);
         void SetHealth(float hp) { m_Health = glm::clamp(hp, 0.0f, m_MaxHealth); }
         void SetFacing(int dir) { m_Facing = (dir >= 0) ? 1 : -1; }
+        void SetPositionX(float x) { m_Position.x = glm::clamp(x, -7.80f, 7.80f); }
 
-        // Weapon disarm & pickup system
         bool HasWeapon() const { return m_HasWeapon; }
         const glm::vec3& GetDroppedWeaponPos() const { return m_DroppedWeaponPos; }
         void DropWeapon(float knockbackDir);
@@ -216,14 +220,12 @@ namespace Ashburn
         bool m_HasSlamTriggered = false;
         bool m_WeaponSheathed = false;
 
-        // Disarm / dropped weapon physics
         bool m_HasWeapon = true;
         glm::vec3 m_DroppedWeaponPos{ 0.0f };
         glm::vec3 m_DroppedWeaponVel{ 0.0f };
         float m_DroppedWeaponRot = 0.0f;
         float m_DroppedWeaponSpin = 0.0f;
 
-        // Surya-Kavacha 15-second resurrection wrath
         bool m_WrathUsedThisRound = false;
         bool m_WrathActive = false;
         float m_WrathTimer = 0.0f;

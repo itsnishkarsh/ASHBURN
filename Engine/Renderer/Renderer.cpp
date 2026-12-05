@@ -119,6 +119,8 @@ namespace Ashburn
         if (!m_SpriteRenderer.Initialize())
             return false;
 
+        m_Sound.Initialize();
+
         InitSpriteQuad();
 
         auto loadAnyExt = [](Texture& tex, const std::string& basePath) -> bool {
@@ -215,6 +217,7 @@ namespace Ashburn
         SetChapter(ArenaChapter::Chapter1_Kurukshetra_Karna);
 
         m_LastFrameTime = static_cast<float>(SDL_GetTicks()) * 0.001f;
+        m_SimTimeSeconds = 0.0f;
         m_Initialized = true;
         return true;
     }
@@ -231,12 +234,17 @@ namespace Ashburn
         m_KarnaWins = 0;
         m_CurrentRound = 1;
         m_MatchOver = false;
+        m_IsPaused = false;
         m_BloodDrops.clear();
+        m_Sound.RestartBgm();
         StartRound();
     }
 
     void Renderer::StartRound()
     {
+        m_Sound.StopKarnaTheme();
+        m_Sound.SetMixState(AudioMixState::NormalCombat);
+
         m_Arjuna.Initialize(
             "Arjuna",
             CharacterArchetype::Arjuna,
@@ -277,6 +285,11 @@ namespace Ashburn
         m_SuryaPhase = SuryaCinematicPhase::None;
         m_SuryaPhaseTimer = 0.0f;
 
+        m_FinisherPhase = FinisherPhase::None;
+        m_FinisherTimer = 0.0f;
+        m_FinisherPiercePlayed = false;
+        m_CrimsonFlashTimer = 0.0f;
+
         m_Particles.clear();
         m_RoundOver = false;
         m_RoundIntroTimer = 1.60f;
@@ -289,6 +302,27 @@ namespace Ashburn
             m_BannerText = "FINAL ROUND";
         else
             m_BannerText = "ROUND " + std::to_string(m_CurrentRound);
+    }
+
+    void Renderer::StartMatchFinisher(bool arjunaWon)
+    {
+        m_Sound.StopKarnaTheme();
+        m_Sound.SetMixState(AudioMixState::FinisherCutscene);
+
+        m_ArjunaWonMatch = arjunaWon;
+        m_FinisherPhase = FinisherPhase::KneelDialogue;
+        m_FinisherTimer = 0.0f;
+        m_FinisherPiercePlayed = false;
+        m_RoundOver = false;
+        m_MatchOver = false;
+
+        Fighter& winner = arjunaWon ? m_Arjuna : m_Opponent;
+        Fighter& loser  = arjunaWon ? m_Opponent : m_Arjuna;
+
+        loser.TriggerKneelDefeat();
+        winner.ForceUnsheatheIdle();
+        winner.SetFacing(loser.GetPosition().x >= winner.GetPosition().x ? 1 : -1);
+        loser.SetFacing(winner.GetPosition().x >= loser.GetPosition().x ? 1 : -1);
     }
 
     void Renderer::UpdateDynamicCamera(float deltaTime)
@@ -307,7 +341,12 @@ namespace Ashburn
         float requiredZFromWidth = (desiredHalfWidth / aspect) / tanHalfFov;
         float targetZ = glm::clamp(requiredZFromWidth + maxAirHeight * 0.45f, 5.10f, 15.80f);
 
-        if (m_SuryaPhase == SuryaCinematicPhase::FakeVictory || m_SuryaPhase == SuryaCinematicPhase::TypingWarning)
+        if (m_FinisherPhase != FinisherPhase::None)
+        {
+            midX = (p1.x + p2.x) * 0.5f;
+            targetZ = (m_FinisherPhase == FinisherPhase::KneelDialogue) ? 4.30f : 3.95f;
+        }
+        else if (m_SuryaPhase == SuryaCinematicPhase::FakeVictory || m_SuryaPhase == SuryaCinematicPhase::TypingWarning)
         {
             midX = p1.x;
             targetZ = 4.35f;
@@ -324,7 +363,7 @@ namespace Ashburn
         float maxPanX = std::max(0.0f, 10.60f - halfHeightAtZ * aspect * 0.72f);
         float targetX = glm::clamp(midX, -maxPanX, maxPanX);
 
-        float smoothRate = (m_SuryaPhase != SuryaCinematicPhase::None) ? 3.8f : 7.5f;
+        float smoothRate = (m_SuryaPhase != SuryaCinematicPhase::None || m_FinisherPhase != FinisherPhase::None) ? 3.8f : 7.5f;
         float smooth = 1.0f - std::exp(-smoothRate * deltaTime);
         m_CamX = glm::mix(m_CamX, targetX, smooth);
         m_CamY = glm::mix(m_CamY, targetY, smooth);
@@ -344,7 +383,8 @@ namespace Ashburn
             float dxSword = m_Opponent.GetDroppedWeaponPos().x - m_Opponent.GetPosition().x;
             if (std::abs(dxSword) < 0.75f)
             {
-                m_Opponent.TryPickupWeapon();
+                if (m_Opponent.TryPickupWeapon())
+                    m_Sound.Play(SoundId::SwordWrap, 0.80f);
                 return;
             }
             else if (std::abs(dxSword) < 4.0f)
@@ -389,9 +429,9 @@ namespace Ashburn
             if (absDist < 1.65f)
             {
                 int counterRoll = std::rand() % 3;
-                if (counterRoll == 0)      m_Opponent.TriggerPunch(false);
-                else if (counterRoll == 1) m_Opponent.TriggerKick(true);
-                else                       m_Opponent.TriggerKick(false);
+                if (counterRoll == 0)      { m_Opponent.TriggerPunch(false); m_Sound.Play(SoundId::SwingLight, 0.70f); }
+                else if (counterRoll == 1) { m_Opponent.TriggerKick(true);   m_Sound.Play(SoundId::SwingLight, 0.70f); }
+                else                       { m_Opponent.TriggerKick(false);  m_Sound.Play(SoundId::SwingLight, 0.70f); }
                 m_AIMode = 0;
                 m_AIDecisionTimer = 0.42f;
                 return;
@@ -401,56 +441,53 @@ namespace Ashburn
         if (m_AIDecisionTimer <= 0.0f)
         {
             int roll = std::rand() % 100;
-            float aggressiveness = m_Opponent.IsWrathActive() ? 0.35f : 3.80f;
+            bool wrath = m_Opponent.IsWrathActive();
 
-            if (absDist > aggressiveness)
-            {
-                m_AIMode = 1;
-                m_AIDecisionTimer = m_Opponent.IsWrathActive() ? 0.14f : (0.35f + (std::rand() % 20) * 0.01f);
-            }
-            else if (absDist > 2.15f)
-            {
-                if (roll < (m_Opponent.IsWrathActive() ? 55 : 28))
-                {
-                    m_Opponent.SetBlocking(false);
-                    m_Opponent.TriggerFrontFlipSlam();
-                    m_AIMode = 0;
-                    m_AIDecisionTimer = 0.48f;
-                }
-                else
-                {
-                    m_AIMode = (roll < 86) ? 1 : 0;
-                    m_AIDecisionTimer = 0.26f;
-                }
-            }
-            else if (absDist < 1.50f)
+            if (absDist < 1.55f)
             {
                 m_Opponent.SetBlocking(false);
-                if (roll < 44)
+                if (roll < 48)
                 {
                     m_Opponent.TriggerPunch(false);
+                    m_Sound.Play(SoundId::SwingLight, 0.70f);
                     m_AIMode = 0;
-                    m_AIDecisionTimer = m_Opponent.IsWrathActive() ? 0.18f : 0.36f;
+                    m_AIDecisionTimer = wrath ? 0.18f : 0.36f;
                 }
-                else if (roll < 74)
+                else if (roll < 78)
                 {
                     m_Opponent.TriggerKick(false);
+                    m_Sound.Play(SoundId::SwingLight, 0.70f);
                     m_AIMode = 0;
-                    m_AIDecisionTimer = m_Opponent.IsWrathActive() ? 0.22f : 0.42f;
+                    m_AIDecisionTimer = wrath ? 0.20f : 0.42f;
                 }
                 else
                 {
                     m_Opponent.TriggerKick(true);
+                    m_Sound.Play(SoundId::SwingHeavy, 0.75f);
                     m_AIMode = 0;
-                    m_AIDecisionTimer = 0.38f;
+                    m_AIDecisionTimer = wrath ? 0.24f : 0.38f;
+                }
+            }
+            else if (absDist < 2.65f)
+            {
+                if (roll < (wrath ? 48 : 26))
+                {
+                    m_Opponent.SetBlocking(false);
+                    m_Opponent.TriggerFrontFlipSlam();
+                    m_Sound.Play(SoundId::SwingHeavy, 0.85f);
+                    m_AIMode = 0;
+                    m_AIDecisionTimer = wrath ? 0.36f : 0.48f;
+                }
+                else
+                {
+                    m_AIMode = 1;
+                    m_AIDecisionTimer = wrath ? 0.14f : 0.26f;
                 }
             }
             else
             {
-                m_Opponent.SetBlocking(false);
-                m_Opponent.TriggerPunch(false);
-                m_AIMode = 0;
-                m_AIDecisionTimer = 0.26f;
+                m_AIMode = 1;
+                m_AIDecisionTimer = wrath ? 0.14f : (0.32f + (std::rand() % 18) * 0.01f);
             }
         }
 
@@ -477,11 +514,17 @@ namespace Ashburn
         glm::vec3 targetCenter = defender.GetPosition() + glm::vec3(0.0f, 0.92f, 0.0f);
         if (glm::distance(strike.WorldPos, targetCenter) >= strike.Radius) return;
 
+        bool hadWeaponBefore = defender.HasWeapon();
         int nextCombo = isPlayerAttack ? (m_ArjunaCombo + 1) : (m_KarnaCombo + 1);
         HitOutcome outcome = defender.TakeHit(strike, static_cast<float>(attacker.GetFacing()), nextCombo);
         if (outcome == HitOutcome::None) return;
 
         attacker.MarkAttackLanded();
+
+        if (hadWeaponBefore && !defender.HasWeapon())
+        {
+            m_Sound.Play(SoundId::SwordDrop, 0.85f);
+        }
 
         if (defender.ConsumeFirstDefeat())
         {
@@ -491,6 +534,8 @@ namespace Ashburn
             m_HitStopTimer = 0.14f;
             m_CameraShake = 0.32f;
             m_Arjuna.TriggerVictory();
+            m_Sound.Play(SoundId::HitHeavy, 0.95f);
+            m_Sound.Play(SoundId::GruntKarna, 0.90f);
             return;
         }
 
@@ -499,6 +544,7 @@ namespace Ashburn
             attacker.ApplyParryStagger(-static_cast<float>(attacker.GetFacing()));
             m_HitStopTimer = 0.11f;
             m_CameraShake = 0.22f;
+            m_Sound.Play(SoundId::ParryRing, 0.95f);
             SpawnHitSparks(strike.WorldPos, glm::vec3(1.0f, 0.95f, 0.55f), 28, 1.45f);
             return;
         }
@@ -507,6 +553,7 @@ namespace Ashburn
         {
             m_HitStopTimer = 0.035f;
             m_CameraShake = 0.08f;
+            m_Sound.Play(SoundId::SwordClash, 0.85f);
             SpawnHitSparks(strike.WorldPos, glm::vec3(1.0f, 0.85f, 0.45f), 10, 0.85f);
             return;
         }
@@ -538,6 +585,26 @@ namespace Ashburn
         m_CameraShake = strike.IsHeavy ? 0.30f : 0.14f;
 
         SpawnHitSparks(strike.WorldPos, sparkColor, strike.IsHeavy ? 26 : 15, strike.IsHeavy ? 1.35f : 1.0f);
+
+        FighterState atkState = attacker.GetState();
+        if (strike.IsHeavy)
+        {
+            m_Sound.Play(SoundId::HitHeavy, 0.92f);
+        }
+        else if (atkState == FighterState::KickCombo || atkState == FighterState::LowSweep || atkState == FighterState::JumpKick)
+        {
+            m_Sound.Play(SoundId::Kick, 0.88f);
+        }
+        else if (!attacker.HasWeapon())
+        {
+            m_Sound.Play((activeCombo % 2 == 0) ? SoundId::Punch2 : SoundId::Punch, 0.88f);
+        }
+        else
+        {
+            m_Sound.Play(SoundId::HitFlesh, 0.88f);
+        }
+
+        m_Sound.Play(isPlayerAttack ? SoundId::GruntKarna : SoundId::GruntArjuna, 0.78f);
 
         if (activeCombo >= 2)
         {
@@ -606,16 +673,81 @@ namespace Ashburn
     {
         const bool* keys = SDL_GetKeyboardState(nullptr);
 
+        bool curPause = keys[SDL_SCANCODE_P] || keys[SDL_SCANCODE_ESCAPE];
+        bool pressPause = curPause && !m_PrevPauseKey;
+        m_PrevPauseKey = curPause;
+
+        if (pressPause)
+        {
+            m_IsPaused = !m_IsPaused;
+            m_Sound.UpdateMusic(deltaTime, m_IsPaused);
+            return;
+        }
+
+        m_Sound.UpdateMusic(deltaTime, m_IsPaused);
+
+        // Live audio volume controls (work anytime, including while paused)
+        bool curMute    = keys[SDL_SCANCODE_M];
+        bool curMusDown = keys[SDL_SCANCODE_LEFTBRACKET];
+        bool curMusUp   = keys[SDL_SCANCODE_RIGHTBRACKET];
+        bool curSfxDown = keys[SDL_SCANCODE_COMMA];
+        bool curSfxUp   = keys[SDL_SCANCODE_PERIOD];
+
+        if (curMute && !m_PrevMuteKey)
+        {
+            m_Sound.ToggleMusicMute();
+            m_AudioToastText = m_Sound.IsMusicMuted() ? "MUSIC MUTED" : "MUSIC ON";
+            m_AudioToastTimer = 1.6f;
+        }
+        if (curMusDown && !m_PrevMusDown)
+        {
+            m_Sound.AdjustMusicVolume(-0.10f);
+            m_AudioToastText = "MUSIC VOL " + std::to_string(static_cast<int>(std::round(m_Sound.GetMusicVolume() * 100.0f)));
+            m_AudioToastTimer = 1.6f;
+        }
+        if (curMusUp && !m_PrevMusUp)
+        {
+            m_Sound.AdjustMusicVolume(0.10f);
+            m_AudioToastText = "MUSIC VOL " + std::to_string(static_cast<int>(std::round(m_Sound.GetMusicVolume() * 100.0f)));
+            m_AudioToastTimer = 1.6f;
+        }
+        if (curSfxDown && !m_PrevSfxDown)
+        {
+            m_Sound.AdjustSfxVolume(-0.10f);
+            m_AudioToastText = "SFX VOL " + std::to_string(static_cast<int>(std::round(m_Sound.GetSfxVolume() * 100.0f)));
+            m_AudioToastTimer = 1.6f;
+        }
+        if (curSfxUp && !m_PrevSfxUp)
+        {
+            m_Sound.AdjustSfxVolume(0.10f);
+            m_AudioToastText = "SFX VOL " + std::to_string(static_cast<int>(std::round(m_Sound.GetSfxVolume() * 100.0f)));
+            m_AudioToastTimer = 1.6f;
+        }
+
+        m_PrevMuteKey = curMute;
+        m_PrevMusDown = curMusDown;
+        m_PrevMusUp   = curMusUp;
+        m_PrevSfxDown = curSfxDown;
+        m_PrevSfxUp   = curSfxUp;
+
+        if (m_AudioToastTimer > 0.0f)
+            m_AudioToastTimer = std::max(0.0f, m_AudioToastTimer - deltaTime);
+
         if (keys[SDL_SCANCODE_R])
         {
             ResetMatch();
             return;
         }
 
-        if (m_CameraShake > 0.0f)
+        if (m_IsPaused)
         {
-            m_CameraShake = std::max(0.0f, m_CameraShake - deltaTime * 2.8f);
+            return;
         }
+
+        if (m_CameraShake > 0.0f)
+            m_CameraShake = std::max(0.0f, m_CameraShake - deltaTime * 2.8f);
+        if (m_CrimsonFlashTimer > 0.0f)
+            m_CrimsonFlashTimer = std::max(0.0f, m_CrimsonFlashTimer - deltaTime);
 
         float drainRate = 38.0f * deltaTime;
         if (m_ArjunaDisplayHealth > m_Arjuna.GetHealth())
@@ -624,17 +756,11 @@ namespace Ashburn
             m_ArjunaDisplayHealth = m_Arjuna.GetHealth();
 
         if (m_Opponent.IsWrathActive())
-        {
             m_KarnaDisplayHealth = m_Opponent.GetHealth();
-        }
         else if (m_KarnaDisplayHealth > m_Opponent.GetHealth())
-        {
             m_KarnaDisplayHealth = std::max(m_Opponent.GetHealth(), m_KarnaDisplayHealth - drainRate);
-        }
         else
-        {
             m_KarnaDisplayHealth = m_Opponent.GetHealth();
-        }
 
         if (m_ArjunaComboTimer > 0.0f)
         {
@@ -649,20 +775,19 @@ namespace Ashburn
 
         if (m_Opponent.ConsumeSuryaExpired())
         {
-            m_RoundOver = true;
-            m_SlowMoTimer = 1.25f;
-            m_HitStopTimer = 0.14f;
-            m_CameraShake = 0.40f;
-            m_Arjuna.TriggerVictory();
+            m_Sound.StopKarnaTheme();
             m_ArjunaWins++;
-
             if (m_ArjunaWins >= 2)
             {
-                m_MatchOver = true;
-                m_BannerText = "ARJUNA CONQUERS KURUKSHETRA";
+                StartMatchFinisher(true);
             }
             else
             {
+                m_RoundOver = true;
+                m_SlowMoTimer = 1.25f;
+                m_HitStopTimer = 0.14f;
+                m_CameraShake = 0.40f;
+                m_Arjuna.TriggerVictory();
                 m_RoundEndTimer = 3.20f;
                 m_BannerText = "ARJUNA WINS ROUND " + std::to_string(m_CurrentRound);
             }
@@ -679,6 +804,8 @@ namespace Ashburn
             m_ComboSlowMoTimer = std::max(0.0f, m_ComboSlowMoTimer - deltaTime);
             simDt = deltaTime * 0.36f;
         }
+
+        m_SimTimeSeconds += simDt;
 
         for (size_t i = 0; i < m_Particles.size();)
         {
@@ -729,21 +856,100 @@ namespace Ashburn
             return;
         }
 
-        float timeSeconds = static_cast<float>(SDL_GetTicks()) * 0.001f;
+        // ============================================================
+        // MATCH-ENDING KNEELING EXECUTION CUTSCENE
+        // ============================================================
+        if (m_FinisherPhase != FinisherPhase::None)
+        {
+            m_FinisherTimer += deltaTime;
+            Fighter& winner = m_ArjunaWonMatch ? m_Arjuna : m_Opponent;
+            Fighter& loser  = m_ArjunaWonMatch ? m_Opponent : m_Arjuna;
 
+            if (m_FinisherPhase == FinisherPhase::KneelDialogue)
+            {
+                winner.Update(deltaTime, m_SimTimeSeconds, loser.GetPosition().x);
+                loser.Update(deltaTime, m_SimTimeSeconds, winner.GetPosition().x);
+                if (m_FinisherTimer >= 3.20f)
+                {
+                    m_FinisherPhase = FinisherPhase::WalkAndPierce;
+                    m_FinisherTimer = 0.0f;
+                }
+            }
+            else if (m_FinisherPhase == FinisherPhase::WalkAndPierce)
+            {
+                float dx = loser.GetPosition().x - winner.GetPosition().x;
+                float dir = (dx >= 0.0f) ? 1.0f : -1.0f;
+
+                if (winner.GetState() != FighterState::ExecuteFinisher)
+                {
+                    if (std::abs(dx) > 1.15f)
+                    {
+                        winner.Move(dir * 0.85f, deltaTime);
+                    }
+                    else
+                    {
+                        winner.Move(0.0f, deltaTime);
+                        winner.TriggerExecuteFinisher();
+                        m_FinisherTimer = 0.0f;
+                        m_Sound.Play(SoundId::SwingHeavy, 0.90f);
+                    }
+                }
+                else
+                {
+                    if (!m_FinisherPiercePlayed && m_FinisherTimer >= 0.55f)
+                    {
+                        m_FinisherPiercePlayed = true;
+                        m_Sound.Play(SoundId::FinisherPierce, 1.0f);
+                        m_Sound.Play(m_ArjunaWonMatch ? SoundId::GruntKarna : SoundId::GruntArjuna, 0.95f);
+                        m_CameraShake = 0.55f;
+                        m_HitStopTimer = 0.16f;
+                        m_CrimsonFlashTimer = 0.35f;
+
+                        glm::vec3 impactPos = loser.GetPosition() + glm::vec3(0.0f, 0.65f, 0.06f);
+                        SpawnHitSparks(impactPos, glm::vec3(1.0f, 0.25f, 0.12f), 36, 1.45f);
+                        SpawnBloodDrops(impactPos, dir, 24);
+                    }
+
+                    if (m_FinisherTimer >= 1.55f)
+                    {
+                        m_FinisherPhase = FinisherPhase::HoldImpact;
+                        m_FinisherTimer = 0.0f;
+                        m_RoundOver = true;
+                        m_MatchOver = true;
+                        m_BannerText = m_ArjunaWonMatch ? "ARJUNA CONQUERS KURUKSHETRA" : "KARNA PREVAILS";
+                    }
+                }
+
+                winner.Update(deltaTime, m_SimTimeSeconds, loser.GetPosition().x);
+                loser.Update(deltaTime, m_SimTimeSeconds, winner.GetPosition().x);
+            }
+            else if (m_FinisherPhase == FinisherPhase::HoldImpact)
+            {
+                winner.Update(deltaTime, m_SimTimeSeconds, loser.GetPosition().x);
+                loser.Update(deltaTime, m_SimTimeSeconds, winner.GetPosition().x);
+            }
+
+            UpdateDynamicCamera(deltaTime);
+            return;
+        }
+
+        // ============================================================
+        // 3-STAGE SURYA RESURRECTION CINEMATIC
+        // ============================================================
         if (m_SuryaPhase != SuryaCinematicPhase::None)
         {
             m_SuryaPhaseTimer += deltaTime;
 
             if (m_SuryaPhase == SuryaCinematicPhase::FakeVictory)
             {
-                m_Arjuna.Update(simDt, timeSeconds, m_Opponent.GetPosition().x);
-                m_Opponent.Update(simDt, timeSeconds, m_Arjuna.GetPosition().x);
+                m_Arjuna.Update(simDt, m_SimTimeSeconds, m_Opponent.GetPosition().x);
+                m_Opponent.Update(simDt, m_SimTimeSeconds, m_Arjuna.GetPosition().x);
                 if (m_SuryaPhaseTimer >= 2.80f)
                 {
                     m_SuryaPhase = SuryaCinematicPhase::TypingWarning;
                     m_SuryaPhaseTimer = 0.0f;
                     m_Arjuna.ForceUnsheatheIdle();
+                    m_Sound.SetMixState(AudioMixState::ResurrectionSilence);
                 }
             }
             else if (m_SuryaPhase == SuryaCinematicPhase::TypingWarning)
@@ -760,28 +966,35 @@ namespace Ashburn
                     m_Arjuna.SetFacing(awayDir > 0.0f ? -1 : 1);
                 }
 
-                m_Arjuna.Update(deltaTime, timeSeconds, m_Opponent.GetPosition().x);
-                m_Opponent.Update(deltaTime, timeSeconds, m_Arjuna.GetPosition().x);
+                m_Arjuna.Update(deltaTime, m_SimTimeSeconds, m_Opponent.GetPosition().x);
+                m_Opponent.Update(deltaTime, m_SimTimeSeconds, m_Arjuna.GetPosition().x);
 
                 if (m_SuryaPhaseTimer >= 4.80f)
                 {
                     m_SuryaPhase = SuryaCinematicPhase::LightBeamAscension;
                     m_SuryaPhaseTimer = 0.0f;
                     m_Opponent.TriggerSuryaAscension();
+                    m_Sound.StartKarnaTheme();
+                    m_Sound.Play(SoundId::SuryaBeam, 1.0f);
                 }
             }
             else if (m_SuryaPhase == SuryaCinematicPhase::LightBeamAscension)
             {
-                m_Arjuna.Update(deltaTime, timeSeconds, m_Opponent.GetPosition().x);
-                m_Opponent.Update(deltaTime, timeSeconds, m_Arjuna.GetPosition().x);
+                m_Arjuna.Update(deltaTime, m_SimTimeSeconds, m_Opponent.GetPosition().x);
+                m_Opponent.Update(deltaTime, m_SimTimeSeconds, m_Arjuna.GetPosition().x);
 
                 glm::vec3 dustPos;
-                if (m_Opponent.ConsumeLandingDust(dustPos)) SpawnDustPuff(dustPos, 18);
+                if (m_Opponent.ConsumeLandingDust(dustPos))
+                {
+                    SpawnDustPuff(dustPos, 18);
+                    m_Sound.Play(SoundId::FootstepDust, 0.80f);
+                }
 
                 if (!m_Opponent.IsAwakening())
                 {
                     m_SuryaPhase = SuryaCinematicPhase::None;
                     m_CameraShake = 0.35f;
+                    m_Sound.SetMixState(AudioMixState::KarnaWrath);
                 }
             }
 
@@ -793,20 +1006,20 @@ namespace Ashburn
         {
             m_RoundIntroTimer = std::max(0.0f, m_RoundIntroTimer - deltaTime);
             if (m_RoundIntroTimer < 0.55f) m_BannerText = "FIGHT!";
-            m_Arjuna.Update(simDt, timeSeconds, m_Opponent.GetPosition().x);
-            m_Opponent.Update(simDt, timeSeconds, m_Arjuna.GetPosition().x);
+            m_Arjuna.Update(simDt, m_SimTimeSeconds, m_Opponent.GetPosition().x);
+            m_Opponent.Update(simDt, m_SimTimeSeconds, m_Arjuna.GetPosition().x);
             UpdateDynamicCamera(deltaTime);
             return;
         }
 
         if (m_RoundOver)
         {
-            m_Arjuna.Update(simDt, timeSeconds, m_Opponent.GetPosition().x);
-            m_Opponent.Update(simDt, timeSeconds, m_Arjuna.GetPosition().x);
+            m_Arjuna.Update(simDt, m_SimTimeSeconds, m_Opponent.GetPosition().x);
+            m_Opponent.Update(simDt, m_SimTimeSeconds, m_Arjuna.GetPosition().x);
 
             glm::vec3 dustPos;
-            if (m_Arjuna.ConsumeLandingDust(dustPos))   SpawnDustPuff(dustPos, 14);
-            if (m_Opponent.ConsumeLandingDust(dustPos)) SpawnDustPuff(dustPos, 14);
+            if (m_Arjuna.ConsumeLandingDust(dustPos))   { SpawnDustPuff(dustPos, 14); m_Sound.Play(SoundId::FootstepDust, 0.65f); }
+            if (m_Opponent.ConsumeLandingDust(dustPos)) { SpawnDustPuff(dustPos, 14); m_Sound.Play(SoundId::FootstepDust, 0.65f); }
 
             if (!m_MatchOver)
             {
@@ -825,34 +1038,33 @@ namespace Ashburn
         m_RoundTimer = std::max(0.0f, m_RoundTimer - simDt);
         if (m_RoundTimer <= 0.0f)
         {
-            m_RoundOver = true;
             bool arjunaAhead = (m_Arjuna.GetHealth() >= m_Opponent.GetHealth());
             if (arjunaAhead)
             {
-                m_Arjuna.TriggerVictory();
                 m_ArjunaWins++;
                 if (m_ArjunaWins >= 2)
                 {
-                    m_MatchOver = true;
-                    m_BannerText = "TIME OVER - ARJUNA WINS";
+                    StartMatchFinisher(true);
                 }
                 else
                 {
+                    m_RoundOver = true;
+                    m_Arjuna.TriggerVictory();
                     m_RoundEndTimer = 3.20f;
                     m_BannerText = "TIME OVER - ARJUNA WINS ROUND";
                 }
             }
             else
             {
-                m_Opponent.TriggerVictory();
                 m_KarnaWins++;
                 if (m_KarnaWins >= 2)
                 {
-                    m_MatchOver = true;
-                    m_BannerText = "TIME OVER - KARNA WINS";
+                    StartMatchFinisher(false);
                 }
                 else
                 {
+                    m_RoundOver = true;
+                    m_Opponent.TriggerVictory();
                     m_RoundEndTimer = 3.20f;
                     m_BannerText = "TIME OVER - KARNA WINS ROUND";
                 }
@@ -894,46 +1106,74 @@ namespace Ashburn
         m_Arjuna.SetCrouching(holdingDown);
         m_Arjuna.Move(moveDir, simDt);
 
-        if (pressE)     m_Arjuna.TryPickupWeapon();
+        if (pressE)
+        {
+            if (m_Arjuna.TryPickupWeapon())
+                m_Sound.Play(SoundId::SwordWrap, 0.85f);
+        }
         if (pressUp)    m_Arjuna.TriggerJump(moveDir);
-        if (pressU)     m_Arjuna.TriggerFrontFlipSlam();
+        if (pressU)     { m_Arjuna.TriggerFrontFlipSlam(); m_Sound.Play(SoundId::SwingHeavy, 0.85f); }
         if (pressSpace)
         {
-            if (holdingForward) m_Arjuna.TriggerFrontFlipSlam();
-            else                m_Arjuna.TriggerBackflip();
+            if (holdingForward) { m_Arjuna.TriggerFrontFlipSlam(); m_Sound.Play(SoundId::SwingHeavy, 0.85f); }
+            else                { m_Arjuna.TriggerBackflip();      m_Sound.Play(SoundId::SwingLight, 0.65f); }
         }
-        if (pressJ) m_Arjuna.TriggerPunch(holdingDown);
-        if (pressK) m_Arjuna.TriggerKick(holdingDown);
-        if (pressI) m_Arjuna.TriggerAstralDash();
+        if (pressJ) { m_Arjuna.TriggerPunch(holdingDown); m_Sound.Play(SoundId::SwingLight, 0.72f); }
+        if (pressK) { m_Arjuna.TriggerKick(holdingDown);  m_Sound.Play(SoundId::SwingLight, 0.72f); }
+        if (pressI) { m_Arjuna.TriggerAstralDash();       m_Sound.Play(SoundId::SwingHeavy, 0.90f); }
 
         UpdateKarnaAI(simDt);
 
-        m_Arjuna.Update(simDt, timeSeconds, m_Opponent.GetPosition().x);
-        m_Opponent.Update(simDt, timeSeconds, m_Arjuna.GetPosition().x);
+        m_Arjuna.Update(simDt, m_SimTimeSeconds, m_Opponent.GetPosition().x);
+        m_Opponent.Update(simDt, m_SimTimeSeconds, m_Arjuna.GetPosition().x);
+
+        // Prevent fighters from overlapping at the arena walls
+        if (!m_Arjuna.IsAirborne() && !m_Opponent.IsAirborne() &&
+            m_Arjuna.GetState() != FighterState::Defeated &&
+            m_Opponent.GetState() != FighterState::Defeated)
+        {
+            float x1 = m_Arjuna.GetPosition().x;
+            float x2 = m_Opponent.GetPosition().x;
+            float dx = x2 - x1;
+            const float minSep = 0.82f;
+            if (std::abs(dx) < minSep)
+            {
+                float dir = (dx >= 0.0f) ? 1.0f : -1.0f;
+                float push = (minSep - std::abs(dx)) * 0.5f;
+                float newX1 = x1 - dir * push;
+                float newX2 = x2 + dir * push;
+
+                if (newX1 < -7.80f)      { newX1 = -7.80f; newX2 = -7.80f + minSep; }
+                else if (newX1 > 7.80f)  { newX1 =  7.80f; newX2 =  7.80f - minSep; }
+                if (newX2 < -7.80f)      { newX2 = -7.80f; newX1 = -7.80f + minSep; }
+                else if (newX2 > 7.80f)  { newX2 =  7.80f; newX1 =  7.80f - minSep; }
+
+                m_Arjuna.SetPositionX(newX1);
+                m_Opponent.SetPositionX(newX2);
+            }
+        }
 
         glm::vec3 dustPos;
-        if (m_Arjuna.ConsumeLandingDust(dustPos))   SpawnDustPuff(dustPos, 10);
-        if (m_Opponent.ConsumeLandingDust(dustPos)) SpawnDustPuff(dustPos, 10);
+        if (m_Arjuna.ConsumeLandingDust(dustPos))   { SpawnDustPuff(dustPos, 10); m_Sound.Play(SoundId::FootstepDust, 0.65f); }
+        if (m_Opponent.ConsumeLandingDust(dustPos)) { SpawnDustPuff(dustPos, 10); m_Sound.Play(SoundId::FootstepDust, 0.65f); }
 
         ResolveStrike(m_Arjuna, m_Opponent, glm::vec3(0.45f, 0.95f, 1.0f), true);
         ResolveStrike(m_Opponent, m_Arjuna, glm::vec3(1.0f, 0.88f, 0.42f), false);
 
         if (m_Arjuna.GetHealth() <= 0.0f)
         {
-            m_RoundOver = true;
-            m_SlowMoTimer = 0.85f;
-            m_HitStopTimer = 0.14f;
-            m_CameraShake = 0.36f;
-            m_Opponent.TriggerVictory();
             m_KarnaWins++;
-
             if (m_KarnaWins >= 2)
             {
-                m_MatchOver = true;
-                m_BannerText = "KARNA PREVAILS";
+                StartMatchFinisher(false);
             }
             else
             {
+                m_RoundOver = true;
+                m_SlowMoTimer = 0.85f;
+                m_HitStopTimer = 0.14f;
+                m_CameraShake = 0.36f;
+                m_Opponent.TriggerVictory();
                 m_RoundEndTimer = 3.20f;
                 m_BannerText = "KARNA WINS ROUND " + std::to_string(m_CurrentRound);
             }
@@ -1111,7 +1351,7 @@ namespace Ashburn
     {
         float w = static_cast<float>(m_ScreenWidth);
         float h = static_cast<float>(m_ScreenHeight);
-        float tSec = static_cast<float>(SDL_GetTicks()) * 0.001f;
+        float tSec = m_SimTimeSeconds;
 
         if (m_HasKurukshetraBg)
         {
@@ -1220,8 +1460,8 @@ namespace Ashburn
         DrawChapterBackdrop();
 
         float shakeScale = m_CamZ / 5.5f;
-        float shakeX = std::sin(currentTime * 68.0f) * m_CameraShake * shakeScale;
-        float shakeY = std::cos(currentTime * 54.0f) * m_CameraShake * 0.7f * shakeScale;
+        float shakeX = std::sin(m_SimTimeSeconds * 68.0f) * m_CameraShake * shakeScale;
+        float shakeY = std::cos(m_SimTimeSeconds * 54.0f) * m_CameraShake * 0.7f * shakeScale;
 
         glm::vec3 camPos(m_CamX + shakeX, m_CamY + shakeY, m_CamZ);
         glm::vec3 camTarget(m_CamX, m_CamY, 0.0f);
@@ -1238,8 +1478,8 @@ namespace Ashburn
         m_SilhouetteShader.SetMat4("uProjection", projection);
         m_SilhouetteShader.SetVec3("uViewPos", camPos);
 
-        DrawChariotWall(-9.55f,  1, currentTime);
-        DrawChariotWall( 9.55f, -1, currentTime);
+        DrawChariotWall(-9.55f,  1, m_SimTimeSeconds);
+        DrawChariotWall( 9.55f, -1, m_SimTimeSeconds);
 
         m_Arjuna.DrawSilhouette(m_SilhouetteShader, m_ShadowAnatomy, &m_ArjunaSprites.Set);
         m_Opponent.DrawSilhouette(m_SilhouetteShader, m_ShadowAnatomy, &m_KarnaSprites.Set);
@@ -1284,19 +1524,19 @@ namespace Ashburn
         float h = static_cast<float>(m_ScreenHeight);
         float centerX = w * 0.5f;
 
-        float barW = w * 0.27f;
+        float barW = w * 0.24f;
         float barH = 15.0f;
-        float barY = 48.0f;
+        float barY = 58.0f;
         float gapFromCenter = 56.0f;
         float slant = 14.0f;
 
         float leftBarX = centerX - gapFromCenter - barW;
         float rightBarX = centerX + gapFromCenter;
 
-        float portSize   = 96.0f;
-        float portY      = 12.0f;
-        float leftPortX  = leftBarX - portSize - 10.0f;
-        float rightPortX = rightBarX + barW + 10.0f;
+        float portSize   = 136.0f;
+        float portY      = 10.0f;
+        float leftPortX  = leftBarX - portSize - 14.0f;
+        float rightPortX = rightBarX + barW + 14.0f;
 
         glm::vec4 obsidian(0.04f, 0.03f, 0.03f, 0.94f);
         glm::vec4 goldTrim(0.86f, 0.68f, 0.30f, 0.95f);
@@ -1310,137 +1550,149 @@ namespace Ashburn
 
         m_Hud.Begin(m_ScreenWidth, m_ScreenHeight);
 
-        // ============================================================
-        // 1. LARGE SLEEK SQUARE PORTRAIT FRAMES (Obsidian + Gold Trim)
-        // ============================================================
-        auto drawPortraitFrame = [&](float px, float py, const glm::vec4& trimCol) {
-            m_Hud.DrawRect(px - 5.0f, py - 5.0f, portSize + 10.0f, portSize + 10.0f, obsidian);
-            m_Hud.DrawRect(px - 3.0f, py - 3.0f, portSize + 6.0f,  portSize + 6.0f,  trimCol);
-            m_Hud.DrawRect(px - 1.0f, py - 1.0f, portSize + 2.0f,  portSize + 2.0f,  obsidian);
-        };
-
-        drawPortraitFrame(leftPortX,  portY, goldTrim);
-        drawPortraitFrame(rightPortX, portY, m_Opponent.IsWrathActive() ? wrathGold : goldTrim);
-
-        // ============================================================
-        // 2. ARJUNA HUD (Left — 2 Win Pips for Best-of-3)
-        // ============================================================
-        float p1Ratio = glm::clamp(m_Arjuna.GetHealth() / m_Arjuna.GetMaxHealth(), 0.0f, 1.0f);
-        float p1Ghost = glm::clamp(m_ArjunaDisplayHealth / m_Arjuna.GetMaxHealth(), 0.0f, 1.0f);
-        float p1Energy = glm::clamp(m_Arjuna.GetAstraEnergy() / 100.0f, 0.0f, 1.0f);
-
-        m_Hud.DrawText("ARJUNA", leftBarX + 12.0f, 18.0f, 20.0f, goldText, false);
-        m_Hud.DrawSlantedBar(leftBarX - 4.0f, barY - 3.0f, barW + 8.0f, barH + 6.0f, slant, slant, goldTrim);
-        m_Hud.DrawSlantedBar(leftBarX - 2.0f, barY - 1.5f, barW + 4.0f, barH + 3.0f, slant, slant, obsidian);
-        m_Hud.DrawSlantedBar(leftBarX, barY, barW, barH, slant, slant, trackDark);
-
-        if (p1Ghost > 0.001f)
-            m_Hud.DrawSlantedBar(leftBarX, barY, barW * p1Ghost, barH, slant, slant, drainGhost);
-        if (p1Ratio > 0.001f)
+        if (m_FinisherPhase == FinisherPhase::None)
         {
-            m_Hud.DrawSlantedBar(leftBarX, barY, barW * p1Ratio, barH, slant, slant, hpDeep);
-            m_Hud.DrawSlantedBar(leftBarX + 2.0f, barY + 1.0f, std::max(0.0f, barW * p1Ratio - 4.0f), barH * 0.42f, slant * 0.5f, slant * 0.5f, hpBright);
-        }
+            auto drawPortraitFrame = [&](float px, float py, const glm::vec4& trimCol) {
+                m_Hud.DrawRect(px - 6.0f, py - 6.0f, portSize + 12.0f, portSize + 12.0f, obsidian);
+                m_Hud.DrawRect(px - 3.0f, py - 3.0f, portSize + 6.0f,  portSize + 6.0f,  trimCol);
+                m_Hud.DrawRect(px - 1.0f, py - 1.0f, portSize + 2.0f,  portSize + 2.0f,  obsidian);
+            };
 
-        float subW = barW * 0.66f;
-        float subY = barY + barH + 5.0f;
-        m_Hud.DrawSlantedBar(leftBarX + 12.0f, subY - 1.0f, subW + 2.0f, 7.0f, 8.0f, 8.0f, obsidian);
-        if (p1Energy > 0.001f)
-            m_Hud.DrawSlantedBar(leftBarX + 13.0f, subY, subW * p1Energy, 5.0f, 7.0f, 7.0f, energyCyan);
+            drawPortraitFrame(leftPortX,  portY, goldTrim);
+            drawPortraitFrame(rightPortX, portY, m_Opponent.IsWrathActive() ? wrathGold : goldTrim);
 
-        float pipY = subY + 13.0f;
-        for (int i = 0; i < 2; ++i)
-        {
-            float px = (leftBarX + barW) - 28.0f - i * 30.0f;
-            bool won = (i < m_ArjunaWins);
-            m_Hud.DrawSlantedBar(px - 2.0f, pipY - 1.5f, 24.0f, 9.0f, 6.0f, 6.0f, goldTrim);
-            m_Hud.DrawSlantedBar(px, pipY, 20.0f, 6.0f, 5.0f, 5.0f, won ? energyCyan : obsidian);
-        }
+            float p1Ratio = glm::clamp(m_Arjuna.GetHealth() / m_Arjuna.GetMaxHealth(), 0.0f, 1.0f);
+            float p1Ghost = glm::clamp(m_ArjunaDisplayHealth / m_Arjuna.GetMaxHealth(), 0.0f, 1.0f);
+            float p1Energy = glm::clamp(m_Arjuna.GetAstraEnergy() / 100.0f, 0.0f, 1.0f);
 
-        if (!m_Arjuna.HasWeapon() && !m_RoundOver && m_SuryaPhase == SuryaCinematicPhase::None)
-        {
-            if (std::abs(m_Arjuna.GetPosition().x - m_Arjuna.GetDroppedWeaponPos().x) < 1.15f)
+            m_Hud.DrawText("ARJUNA", leftBarX + 12.0f, 26.0f, 20.0f, goldText, false);
+            m_Hud.DrawSlantedBar(leftBarX - 4.0f, barY - 3.0f, barW + 8.0f, barH + 6.0f, slant, slant, goldTrim);
+            m_Hud.DrawSlantedBar(leftBarX - 2.0f, barY - 1.5f, barW + 4.0f, barH + 3.0f, slant, slant, obsidian);
+            m_Hud.DrawSlantedBar(leftBarX, barY, barW, barH, slant, slant, trackDark);
+
+            if (p1Ghost > 0.001f)
+                m_Hud.DrawSlantedBar(leftBarX, barY, barW * p1Ghost, barH, slant, slant, drainGhost);
+            if (p1Ratio > 0.001f)
             {
-                m_Hud.DrawText("PRESS E TO PICK UP SWORD", centerX, h * 0.76f, 16.0f, goldText, true);
+                m_Hud.DrawSlantedBar(leftBarX, barY, barW * p1Ratio, barH, slant, slant, hpDeep);
+                m_Hud.DrawSlantedBar(leftBarX + 2.0f, barY + 1.0f, std::max(0.0f, barW * p1Ratio - 4.0f), barH * 0.42f, slant * 0.5f, slant * 0.5f, hpBright);
+            }
+
+            float subW = barW * 0.66f;
+            float subY = barY + barH + 5.0f;
+            m_Hud.DrawSlantedBar(leftBarX + 12.0f, subY - 1.0f, subW + 2.0f, 7.0f, 8.0f, 8.0f, obsidian);
+            if (p1Energy > 0.001f)
+                m_Hud.DrawSlantedBar(leftBarX + 13.0f, subY, subW * p1Energy, 5.0f, 7.0f, 7.0f, energyCyan);
+
+            float pipY = subY + 13.0f;
+            for (int i = 0; i < 2; ++i)
+            {
+                float px = (leftBarX + barW) - 28.0f - i * 30.0f;
+                bool won = (i < m_ArjunaWins);
+                m_Hud.DrawSlantedBar(px - 2.0f, pipY - 1.5f, 24.0f, 9.0f, 6.0f, 6.0f, goldTrim);
+                m_Hud.DrawSlantedBar(px, pipY, 20.0f, 6.0f, 5.0f, 5.0f, won ? energyCyan : obsidian);
+            }
+
+            if (!m_Arjuna.HasWeapon() && !m_RoundOver && m_SuryaPhase == SuryaCinematicPhase::None)
+            {
+                if (std::abs(m_Arjuna.GetPosition().x - m_Arjuna.GetDroppedWeaponPos().x) < 1.15f)
+                {
+                    m_Hud.DrawText("PRESS E TO PICK UP SWORD", centerX, h * 0.76f, 16.0f, goldText, true);
+                }
+            }
+
+            float p2Ratio = glm::clamp(m_Opponent.GetHealth() / m_Opponent.GetMaxHealth(), 0.0f, 1.0f);
+            float p2Ghost = glm::clamp(m_KarnaDisplayHealth / m_Opponent.GetMaxHealth(), 0.0f, 1.0f);
+
+            m_Hud.DrawText("KARNA", rightBarX + barW - 96.0f, 26.0f, 20.0f, m_Opponent.IsWrathActive() ? wrathGold : goldText, false);
+            m_Hud.DrawSlantedBar(rightBarX - 4.0f, barY - 3.0f, barW + 8.0f, barH + 6.0f, -slant, -slant, m_Opponent.IsWrathActive() ? wrathGold : goldTrim);
+            m_Hud.DrawSlantedBar(rightBarX - 2.0f, barY - 1.5f, barW + 4.0f, barH + 3.0f, -slant, -slant, obsidian);
+            m_Hud.DrawSlantedBar(rightBarX, barY, barW, barH, -slant, -slant, trackDark);
+
+            float p2GhostW = barW * p2Ghost;
+            float p2FillW = barW * p2Ratio;
+            if (p2Ghost > 0.001f)
+                m_Hud.DrawSlantedBar(rightBarX + (barW - p2GhostW), barY, p2GhostW, barH, -slant, -slant, drainGhost);
+            if (p2Ratio > 0.001f)
+            {
+                m_Hud.DrawSlantedBar(rightBarX + (barW - p2FillW), barY, p2FillW, barH, -slant, -slant, m_Opponent.IsWrathActive() ? wrathGold : hpDeep);
+                m_Hud.DrawSlantedBar(rightBarX + (barW - p2FillW) + 2.0f, barY + 1.0f, std::max(0.0f, p2FillW - 4.0f), barH * 0.42f, -slant * 0.5f, -slant * 0.5f, m_Opponent.IsWrathActive() ? goldText : hpBright);
+            }
+
+            m_Hud.DrawSlantedBar(rightBarX + (barW - subW) - 14.0f, subY - 1.0f, subW + 2.0f, 7.0f, -8.0f, -8.0f, obsidian);
+            if (m_Opponent.IsWrathActive())
+            {
+                int wrathSecs = static_cast<int>(std::ceil(m_Opponent.GetWrathTimer()));
+                m_Hud.DrawText("SURVIVE " + std::to_string(wrathSecs), rightBarX + 8.0f, subY + 12.0f, 14.0f, wrathGold, false);
+            }
+
+            for (int i = 0; i < 2; ++i)
+            {
+                float px = rightBarX + 6.0f + i * 30.0f;
+                bool won = (i < m_KarnaWins);
+                m_Hud.DrawSlantedBar(px - 2.0f, pipY - 1.5f, 24.0f, 9.0f, -6.0f, -6.0f, goldTrim);
+                m_Hud.DrawSlantedBar(px, pipY, 20.0f, 6.0f, -5.0f, -5.0f, won ? hpBright : obsidian);
+            }
+
+            float medW = 86.0f;
+            float medH = 54.0f;
+            float medX = centerX - medW * 0.5f;
+            float medY = 24.0f;
+            m_Hud.DrawSlantedBar(medX - 2.0f, medY - 2.0f, medW + 4.0f, medH + 4.0f, 10.0f, -10.0f, goldTrim);
+            m_Hud.DrawSlantedBar(medX, medY, medW, medH, 9.0f, -9.0f, obsidian);
+
+            int secs = static_cast<int>(std::ceil(m_RoundTimer));
+            std::string timerStr = (secs < 10 ? "0" : "") + std::to_string(secs);
+            m_Hud.DrawText(timerStr, centerX, 32.0f, 36.0f, goldText, true);
+
+            auto drawComboWidget = [&](int hits, float timer, bool leftSide, const glm::vec4& accent) {
+                if (hits < 2 || timer <= 0.0f) return;
+                float cx = leftSide ? 68.0f : (w - 230.0f);
+                float cy = 166.0f;
+                float decay = glm::clamp(timer / 2.15f, 0.0f, 1.0f);
+
+                std::string rank = "STRIKE";
+                if (hits >= 5)      rank = "DIVINE";
+                else if (hits >= 4) rank = "SAVAGE";
+                else if (hits >= 3) rank = "BRUTAL";
+
+                m_Hud.DrawSlantedBar(cx - 14.0f, cy - 8.0f, 178.0f, 62.0f, 12.0f, 12.0f, glm::vec4(0.04f, 0.03f, 0.03f, 0.78f));
+                m_Hud.DrawSlantedBar(cx - 14.0f, cy + 50.0f, 178.0f * decay, 4.0f, 6.0f, 6.0f, accent);
+                m_Hud.DrawText(std::to_string(hits) + " HITS", cx, cy, 28.0f, goldText, false);
+                m_Hud.DrawText(rank, cx + 4.0f, cy + 31.0f, 14.0f, accent, false);
+            };
+
+            drawComboWidget(m_ArjunaCombo, m_ArjunaComboTimer, true, energyCyan);
+            drawComboWidget(m_KarnaCombo,  m_KarnaComboTimer,  false, wrathGold);
+        }
+
+        if (m_CrimsonFlashTimer > 0.0f)
+        {
+            float alpha = glm::clamp(m_CrimsonFlashTimer / 0.35f, 0.0f, 1.0f) * 0.42f;
+            m_Hud.DrawRect(0.0f, 0.0f, w, h, glm::vec4(0.75f, 0.04f, 0.02f, alpha));
+        }
+
+        if (m_FinisherPhase != FinisherPhase::None)
+        {
+            float barHeight = h * 0.11f;
+            m_Hud.DrawRect(0.0f, 0.0f, w, barHeight, obsidian);
+            m_Hud.DrawRect(0.0f, h - barHeight, w, barHeight, obsidian);
+
+            if (m_FinisherPhase == FinisherPhase::KneelDialogue)
+            {
+                const std::string speaker = m_ArjunaWonMatch ? "ARJUNA" : "KARNA";
+                const std::string line = m_ArjunaWonMatch
+                    ? "YOUR DESTINY ENDS HERE, RADHEYA."
+                    : "FALL, PARTHA. THE SUN REIGNS SUPREME.";
+
+                size_t chars = std::min(line.size(), static_cast<size_t>(m_FinisherTimer * 18.0f));
+                glm::vec4 spCol = m_ArjunaWonMatch ? energyCyan : wrathGold;
+
+                m_Hud.DrawText(speaker, centerX, h - barHeight + 12.0f, 14.0f, spCol, true);
+                m_Hud.DrawText(line.substr(0, chars), centerX, h - barHeight + 34.0f, 20.0f, goldText, true);
             }
         }
 
-        // ============================================================
-        // 3. KARNA HUD (Right — 2 Win Pips + 15s Draining Golden Health Bar)
-        // ============================================================
-        float p2Ratio = glm::clamp(m_Opponent.GetHealth() / m_Opponent.GetMaxHealth(), 0.0f, 1.0f);
-        float p2Ghost = glm::clamp(m_KarnaDisplayHealth / m_Opponent.GetMaxHealth(), 0.0f, 1.0f);
-
-        m_Hud.DrawText("KARNA", rightBarX + barW - 96.0f, 18.0f, 20.0f, m_Opponent.IsWrathActive() ? wrathGold : goldText, false);
-        m_Hud.DrawSlantedBar(rightBarX - 4.0f, barY - 3.0f, barW + 8.0f, barH + 6.0f, -slant, -slant, m_Opponent.IsWrathActive() ? wrathGold : goldTrim);
-        m_Hud.DrawSlantedBar(rightBarX - 2.0f, barY - 1.5f, barW + 4.0f, barH + 3.0f, -slant, -slant, obsidian);
-        m_Hud.DrawSlantedBar(rightBarX, barY, barW, barH, -slant, -slant, trackDark);
-
-        float p2GhostW = barW * p2Ghost;
-        float p2FillW = barW * p2Ratio;
-        if (p2Ghost > 0.001f)
-            m_Hud.DrawSlantedBar(rightBarX + (barW - p2GhostW), barY, p2GhostW, barH, -slant, -slant, drainGhost);
-        if (p2Ratio > 0.001f)
-        {
-            m_Hud.DrawSlantedBar(rightBarX + (barW - p2FillW), barY, p2FillW, barH, -slant, -slant, m_Opponent.IsWrathActive() ? wrathGold : hpDeep);
-            m_Hud.DrawSlantedBar(rightBarX + (barW - p2FillW) + 2.0f, barY + 1.0f, std::max(0.0f, p2FillW - 4.0f), barH * 0.42f, -slant * 0.5f, -slant * 0.5f, m_Opponent.IsWrathActive() ? goldText : hpBright);
-        }
-
-        m_Hud.DrawSlantedBar(rightBarX + (barW - subW) - 14.0f, subY - 1.0f, subW + 2.0f, 7.0f, -8.0f, -8.0f, obsidian);
-        if (m_Opponent.IsWrathActive())
-        {
-            int wrathSecs = static_cast<int>(std::ceil(m_Opponent.GetWrathTimer()));
-            m_Hud.DrawText("SURVIVE " + std::to_string(wrathSecs), rightBarX + 8.0f, subY + 12.0f, 14.0f, wrathGold, false);
-        }
-
-        for (int i = 0; i < 2; ++i)
-        {
-            float px = rightBarX + 6.0f + i * 30.0f;
-            bool won = (i < m_KarnaWins);
-            m_Hud.DrawSlantedBar(px - 2.0f, pipY - 1.5f, 24.0f, 9.0f, -6.0f, -6.0f, goldTrim);
-            m_Hud.DrawSlantedBar(px, pipY, 20.0f, 6.0f, -5.0f, -5.0f, won ? hpBright : obsidian);
-        }
-
-        // ============================================================
-        // 4. CENTER BEVELED TIMER MEDALLION
-        // ============================================================
-        float medW = 86.0f;
-        float medH = 54.0f;
-        float medX = centerX - medW * 0.5f;
-        float medY = 16.0f;
-        m_Hud.DrawSlantedBar(medX - 2.0f, medY - 2.0f, medW + 4.0f, medH + 4.0f, 10.0f, -10.0f, goldTrim);
-        m_Hud.DrawSlantedBar(medX, medY, medW, medH, 9.0f, -9.0f, obsidian);
-
-        int secs = static_cast<int>(std::ceil(m_RoundTimer));
-        std::string timerStr = (secs < 10 ? "0" : "") + std::to_string(secs);
-        m_Hud.DrawText(timerStr, centerX, 24.0f, 36.0f, goldText, true);
-
-        // ============================================================
-        // 5. COMBO COUNTERS
-        // ============================================================
-        auto drawComboWidget = [&](int hits, float timer, bool leftSide, const glm::vec4& accent) {
-            if (hits < 2 || timer <= 0.0f) return;
-            float cx = leftSide ? 68.0f : (w - 230.0f);
-            float cy = 128.0f;
-            float decay = glm::clamp(timer / 2.15f, 0.0f, 1.0f);
-
-            std::string rank = "STRIKE";
-            if (hits >= 5)      rank = "DIVINE";
-            else if (hits >= 4) rank = "SAVAGE";
-            else if (hits >= 3) rank = "BRUTAL";
-
-            m_Hud.DrawSlantedBar(cx - 14.0f, cy - 8.0f, 178.0f, 62.0f, 12.0f, 12.0f, glm::vec4(0.04f, 0.03f, 0.03f, 0.78f));
-            m_Hud.DrawSlantedBar(cx - 14.0f, cy + 50.0f, 178.0f * decay, 4.0f, 6.0f, 6.0f, accent);
-            m_Hud.DrawText(std::to_string(hits) + " HITS", cx, cy, 28.0f, goldText, false);
-            m_Hud.DrawText(rank, cx + 4.0f, cy + 31.0f, 14.0f, accent, false);
-        };
-
-        drawComboWidget(m_ArjunaCombo, m_ArjunaComboTimer, true, energyCyan);
-        drawComboWidget(m_KarnaCombo,  m_KarnaComboTimer,  false, wrathGold);
-
-        // ============================================================
-        // 6. CINEMATIC BANNERS & TYPEWRITER WARNING
-        // ============================================================
         if (m_SuryaPhase == SuryaCinematicPhase::FakeVictory)
         {
             float bannerY = h * 0.36f;
@@ -1483,22 +1735,52 @@ namespace Ashburn
             }
         }
 
+        if (m_AudioToastTimer > 0.0f)
+        {
+            float toastW = 240.0f;
+            float toastX = centerX - toastW * 0.5f;
+            float toastY = h - 56.0f;
+            m_Hud.DrawRect(toastX - 2.0f, toastY - 2.0f, toastW + 4.0f, 34.0f, goldTrim);
+            m_Hud.DrawRect(toastX, toastY, toastW, 30.0f, obsidian);
+            m_Hud.DrawText(m_AudioToastText, centerX, toastY + 7.0f, 15.0f, goldText, true);
+        }
+
         m_Hud.End();
 
-        // ============================================================
-        // 7. DRAW LARGE CHARACTER PORTRAITS INSIDE THE FRAMES
-        // ============================================================
-        m_SpriteRenderer.Begin(m_ScreenWidth, m_ScreenHeight);
-        if (m_ArjunaSprites.HasPortrait)
-            m_SpriteRenderer.DrawTexture(m_ArjunaSprites.Portrait, leftPortX, portY, portSize, portSize);
-        else if (m_ArjunaSprites.Set.Head)
-            m_SpriteRenderer.DrawTexture(m_ArjunaSprites.Head, leftPortX, portY, portSize, portSize);
+        if (m_FinisherPhase == FinisherPhase::None)
+        {
+            m_SpriteRenderer.Begin(m_ScreenWidth, m_ScreenHeight);
+            if (m_ArjunaSprites.HasPortrait)
+                m_SpriteRenderer.DrawTexture(m_ArjunaSprites.Portrait, leftPortX, portY, portSize, portSize);
+            else if (m_ArjunaSprites.Set.Head)
+                m_SpriteRenderer.DrawTexture(m_ArjunaSprites.Head, leftPortX, portY, portSize, portSize);
 
-        if (m_KarnaSprites.HasPortrait)
-            m_SpriteRenderer.DrawTexture(m_KarnaSprites.Portrait, rightPortX, portY, portSize, portSize);
-        else if (m_KarnaSprites.Set.Head)
-            m_SpriteRenderer.DrawTexture(m_KarnaSprites.Head, rightPortX, portY, portSize, portSize);
-        m_SpriteRenderer.End();
+            if (m_KarnaSprites.HasPortrait)
+                m_SpriteRenderer.DrawTexture(m_KarnaSprites.Portrait, rightPortX, portY, portSize, portSize);
+            else if (m_KarnaSprites.Set.Head)
+                m_SpriteRenderer.DrawTexture(m_KarnaSprites.Head, rightPortX, portY, portSize, portSize);
+            m_SpriteRenderer.End();
+        }
+
+        if (m_IsPaused)
+        {
+            m_Hud.Begin(m_ScreenWidth, m_ScreenHeight);
+            m_Hud.DrawRect(0.0f, 0.0f, w, h, glm::vec4(0.02f, 0.01f, 0.01f, 0.62f));
+
+            float boxW = 460.0f;
+            float boxH = 196.0f;
+            float boxX = centerX - boxW * 0.5f;
+            float boxY = h * 0.5f - boxH * 0.5f;
+
+            m_Hud.DrawRect(boxX - 4.0f, boxY - 4.0f, boxW + 8.0f, boxH + 8.0f, goldTrim);
+            m_Hud.DrawRect(boxX, boxY, boxW, boxH, obsidian);
+
+            m_Hud.DrawText("PAUSED", centerX, boxY + 22.0f, 38.0f, goldText, true);
+            m_Hud.DrawText("PRESS P OR ESC TO RESUME", centerX, boxY + 82.0f, 15.0f, energyCyan, true);
+            m_Hud.DrawText("PRESS R TO RESTART MATCH", centerX, boxY + 114.0f, 15.0f, wrathGold, true);
+            m_Hud.DrawText("M MUTE  [ ] MUSIC  , . SFX", centerX, boxY + 148.0f, 13.0f, goldText, true);
+            m_Hud.End();
+        }
     }
 
     void Renderer::EndFrame()
@@ -1511,6 +1793,7 @@ namespace Ashburn
 
         m_Hud.Shutdown();
         m_SpriteRenderer.Shutdown();
+        m_Sound.Shutdown();
         m_KurukshetraBg.Destroy();
 
         m_ArjunaSprites.DestroyAll();

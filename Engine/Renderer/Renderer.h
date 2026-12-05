@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Audio/SoundEngine.h"
 #include "Gameplay/Fighter.h"
 #include "Renderer/Camera.h"
 #include "Renderer/HudRenderer.h"
@@ -27,6 +28,14 @@ namespace Ashburn
         FakeVictory,
         TypingWarning,
         LightBeamAscension
+    };
+
+    enum class FinisherPhase
+    {
+        None,
+        KneelDialogue,
+        WalkAndPierce,
+        HoldImpact
     };
 
     struct SparkParticle
@@ -78,6 +87,7 @@ namespace Ashburn
         Shader m_SpriteSilShader;
         HudRenderer m_Hud;
         SpriteRenderer m_SpriteRenderer;
+        SoundEngine m_Sound;
 
         unsigned int m_SpriteQuadVAO = 0;
         unsigned int m_SpriteQuadVBO = 0;
@@ -120,12 +130,23 @@ namespace Ashburn
         float m_CamZ = 6.00f;
 
         float m_LastFrameTime = 0.0f;
+        float m_SimTimeSeconds = 0.0f;
+        bool m_IsPaused = false;
+        bool m_PrevPauseKey = false;
+
+        bool m_PrevMuteKey = false;
+        bool m_PrevMusDown = false;
+        bool m_PrevMusUp = false;
+        bool m_PrevSfxDown = false;
+        bool m_PrevSfxUp = false;
+        float m_AudioToastTimer = 0.0f;
+        std::string m_AudioToastText;
+
         float m_RoundTimer = 99.0f;
         float m_AIDecisionTimer = 0.0f;
         int m_AIMode = 0;
         bool m_AIQueuedCounter = false;
 
-        // Best-of-3 (First to 2 Wins)
         int m_ArjunaWins = 0;
         int m_KarnaWins = 0;
         int m_CurrentRound = 1;
@@ -137,6 +158,12 @@ namespace Ashburn
 
         SuryaCinematicPhase m_SuryaPhase = SuryaCinematicPhase::None;
         float m_SuryaPhaseTimer = 0.0f;
+
+        FinisherPhase m_FinisherPhase = FinisherPhase::None;
+        float m_FinisherTimer = 0.0f;
+        bool m_ArjunaWonMatch = true;
+        bool m_FinisherPiercePlayed = false;
+        float m_CrimsonFlashTimer = 0.0f;
 
         float m_ArjunaDisplayHealth = 110.0f;
         float m_KarnaDisplayHealth = 100.0f;
@@ -164,6 +191,7 @@ namespace Ashburn
         void LoadCharacterSprites(CharacterTextures& outTex, const std::string& folder);
         void ResetMatch();
         void StartRound();
+        void StartMatchFinisher(bool arjunaWon);
         void UpdateDynamicCamera(float deltaTime);
         void UpdateKarnaAI(float deltaTime);
         void ResolveStrike(Fighter& attacker, Fighter& defender, const glm::vec3& sparkColor, bool isPlayerAttack);
