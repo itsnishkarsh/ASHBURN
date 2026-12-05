@@ -3,8 +3,10 @@
 #include <glad/gl.h>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
-#include <cstdint>
+
 #include <cctype>
+#include <cmath>
+#include <cstdint>
 #include <iostream>
 
 namespace Ashburn
@@ -120,6 +122,20 @@ namespace Ashburn
             color);
     }
 
+    void HudRenderer::DrawCircle(float cx, float cy, float radius, const glm::vec4& color, int segments)
+    {
+        const float twoPi = 6.2831853f;
+        glm::vec2 center(cx, cy);
+        for (int i = 0; i < segments; ++i)
+        {
+            float a0 = (static_cast<float>(i) / static_cast<float>(segments)) * twoPi;
+            float a1 = (static_cast<float>(i + 1) / static_cast<float>(segments)) * twoPi;
+            glm::vec2 p1(cx + std::cos(a0) * radius, cy + std::sin(a0) * radius);
+            glm::vec2 p2(cx + std::cos(a1) * radius, cy + std::sin(a1) * radius);
+            DrawTriangle(center, p1, p2, color);
+        }
+    }
+
     void HudRenderer::DrawSlantedBar(float x, float y, float width, float height, float slantLeft, float slantRight, const glm::vec4& color)
     {
         if (width <= 0.5f) return;
@@ -131,119 +147,8 @@ namespace Ashburn
             color);
     }
 
-    void HudRenderer::DrawGlyph(char c, float x, float y, float w, float h, float t, const glm::vec4& color)
+    void HudRenderer::DrawGlyph(char /*c*/, float /*x*/, float /*y*/, float /*w*/, float /*h*/, float /*t*/, const glm::vec4& /*color*/)
     {
-        char uc = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-        float midY = y + h * 0.48f;
-
-        auto seg = [&](float x0, float y0, float x1, float y1) {
-            glm::vec2 a(x0, y0), b(x1, y1);
-            glm::vec2 d = b - a;
-            float len = glm::length(d);
-            if (len < 0.001f) return;
-            glm::vec2 n(-d.y / len, d.x / len);
-            n *= (t * 0.5f);
-            DrawQuad(a - n, b - n, b + n, a + n, color);
-        };
-
-        switch (uc)
-        {
-        case 'A':
-            seg(x, y + h, x + w * 0.5f, y);
-            seg(x + w * 0.5f, y, x + w, y + h);
-            DrawRect(x + w * 0.2f, y + h * 0.62f, w * 0.6f, t, color);
-            break;
-        case 'R':
-            DrawRect(x, y, t, h, color);
-            DrawRect(x, y, w * 0.85f, t, color);
-            DrawRect(x + w * 0.85f - t, y, t, h * 0.52f, color);
-            DrawRect(x, midY, w * 0.85f, t, color);
-            seg(x + w * 0.45f, midY + t * 0.5f, x + w, y + h);
-            break;
-        case 'J':
-            DrawRect(x + w * 0.25f, y, w * 0.75f, t, color);
-            DrawRect(x + w * 0.72f, y, t, h * 0.88f, color);
-            DrawRect(x + w * 0.15f, y + h - t, w * 0.65f, t, color);
-            DrawRect(x + w * 0.15f, y + h * 0.72f, t, h * 0.28f, color);
-            break;
-        case 'U':
-            DrawRect(x, y, t, h * 0.90f, color);
-            DrawRect(x + w - t, y, t, h * 0.90f, color);
-            DrawRect(x, y + h - t, w, t, color);
-            break;
-        case 'N':
-            DrawRect(x, y, t, h, color);
-            DrawRect(x + w - t, y, t, h, color);
-            seg(x + t * 0.5f, y, x + w - t * 0.5f, y + h);
-            break;
-        case 'K':
-            DrawRect(x, y, t, h, color);
-            seg(x + w, y, x + t * 0.8f, midY);
-            seg(x + t * 0.8f, midY, x + w, y + h);
-            break;
-        case '0':
-            DrawRect(x, y, w, t, color);
-            DrawRect(x, y + h - t, w, t, color);
-            DrawRect(x, y, t, h, color);
-            DrawRect(x + w - t, y, t, h, color);
-            break;
-        case '1':
-            DrawRect(x + w * 0.5f - t * 0.5f, y, t, h, color);
-            DrawRect(x + w * 0.22f, y + h - t, w * 0.56f, t, color);
-            break;
-        case '2':
-            DrawRect(x, y, w, t, color);
-            DrawRect(x + w - t, y, t, h * 0.52f, color);
-            DrawRect(x, midY, w, t, color);
-            DrawRect(x, midY, t, h * 0.52f, color);
-            DrawRect(x, y + h - t, w, t, color);
-            break;
-        case '3':
-            DrawRect(x, y, w, t, color);
-            DrawRect(x, midY, w, t, color);
-            DrawRect(x, y + h - t, w, t, color);
-            DrawRect(x + w - t, y, t, h, color);
-            break;
-        case '4':
-            DrawRect(x, y, t, h * 0.55f, color);
-            DrawRect(x, midY, w, t, color);
-            DrawRect(x + w - t, y, t, h, color);
-            break;
-        case '5':
-            DrawRect(x, y, w, t, color);
-            DrawRect(x, y, t, h * 0.52f, color);
-            DrawRect(x, midY, w, t, color);
-            DrawRect(x + w - t, midY, t, h * 0.52f, color);
-            DrawRect(x, y + h - t, w, t, color);
-            break;
-        case '6':
-            DrawRect(x, y, w, t, color);
-            DrawRect(x, y, t, h, color);
-            DrawRect(x, midY, w, t, color);
-            DrawRect(x + w - t, midY, t, h * 0.52f, color);
-            DrawRect(x, y + h - t, w, t, color);
-            break;
-        case '7':
-            DrawRect(x, y, w, t, color);
-            DrawRect(x + w - t, y, t, h, color);
-            break;
-        case '8':
-            DrawRect(x, y, w, t, color);
-            DrawRect(x, midY, w, t, color);
-            DrawRect(x, y + h - t, w, t, color);
-            DrawRect(x, y, t, h, color);
-            DrawRect(x + w - t, y, t, h, color);
-            break;
-        case '9':
-            DrawRect(x, y, w, t, color);
-            DrawRect(x, y, t, h * 0.52f, color);
-            DrawRect(x, midY, w, t, color);
-            DrawRect(x + w - t, y, t, h, color);
-            DrawRect(x, y + h - t, w, t, color);
-            break;
-        default:
-            break;
-        }
     }
 
     void HudRenderer::DrawText(const std::string& text, float x, float y, float height, const glm::vec4& color, bool centered)
@@ -315,6 +220,7 @@ namespace Ashburn
                 {
                     if (rows[r] & (1 << (4 - col)))
                     {
+                        DrawRect(cursorX + col * cell + 1.2f, y + r * cell + 1.2f, cell * 1.04f, cell * 1.04f, glm::vec4(0.05f, 0.03f, 0.02f, 0.72f));
                         DrawRect(cursorX + col * cell, y + r * cell, cell * 1.04f, cell * 1.04f, color);
                     }
                 }

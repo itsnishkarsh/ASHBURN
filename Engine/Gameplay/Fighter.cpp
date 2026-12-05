@@ -10,7 +10,7 @@ namespace Ashburn
     namespace
     {
         constexpr float kArenaHalfWidth = 7.80f;
-        constexpr float kAwakeningDuration = 3.0f;
+        constexpr float kAwakeningDuration = 5.50f;
 
         glm::mat4 Make2DTransform(const glm::vec2& pos, float rotZDeg, const glm::vec2& scale = glm::vec2(1.0f), float zLayer = 0.0f)
         {
@@ -127,11 +127,20 @@ namespace Ashburn
         m_LandedDustPending = false;
         m_HasSlamTriggered = false;
         m_WeaponSheathed = false;
+
+        m_HasWeapon = true;
+        m_DroppedWeaponPos = startPos;
+        m_DroppedWeaponVel = glm::vec3(0.0f);
+        m_DroppedWeaponRot = 0.0f;
+        m_DroppedWeaponSpin = 0.0f;
+
         m_WrathUsedThisRound = false;
         m_WrathActive = false;
         m_WrathTimer = 0.0f;
-        m_SuryaTriggeredEvent = false;
+        m_KavachaGlow = 0.0f;
+        m_FirstDefeatEvent = false;
         m_SuryaExpiredEvent = false;
+
         m_StrikeActive = false;
         m_HasHitThisAttack = false;
         m_HitFlashTimer = 0.0f;
@@ -153,11 +162,11 @@ namespace Ashburn
         return glm::clamp(m_StateTimer / kAwakeningDuration, 0.0f, 1.0f);
     }
 
-    bool Fighter::ConsumeSuryaTriggered()
+    bool Fighter::ConsumeFirstDefeat()
     {
-        if (m_SuryaTriggeredEvent)
+        if (m_FirstDefeatEvent)
         {
-            m_SuryaTriggeredEvent = false;
+            m_FirstDefeatEvent = false;
             return true;
         }
         return false;
@@ -171,6 +180,50 @@ namespace Ashburn
             return true;
         }
         return false;
+    }
+
+    void Fighter::DropWeapon(float knockbackDir)
+    {
+        if (!m_HasWeapon) return;
+        m_HasWeapon = false;
+        m_WeaponSheathed = false;
+        m_DroppedWeaponPos = m_LatestHiltWorld;
+        m_DroppedWeaponPos.z = 0.04f;
+        m_DroppedWeaponVel = glm::vec3(knockbackDir * 2.4f, 4.2f, 0.0f);
+        m_DroppedWeaponRot = 25.0f;
+        m_DroppedWeaponSpin = -knockbackDir * 420.0f;
+        m_TrailSamples.clear();
+    }
+
+    bool Fighter::TryPickupWeapon()
+    {
+        if (m_HasWeapon) return false;
+        if (!CanActGrounded()) return false;
+        if (std::abs(m_Position.x - m_DroppedWeaponPos.x) > 0.95f) return false;
+
+        m_State = FighterState::PickingUp;
+        m_StateTimer = 0.0f;
+        m_VelocityX = 0.0f;
+        m_StrikeActive = false;
+        return true;
+    }
+
+    void Fighter::ForceUnsheatheIdle()
+    {
+        m_WeaponSheathed = false;
+        m_State = FighterState::Idle;
+        m_StateTimer = 0.0f;
+        m_VelocityX = 0.0f;
+    }
+
+    void Fighter::TriggerSuryaAscension()
+    {
+        m_State = FighterState::SuryaAwakening;
+        m_StateTimer = 0.0f;
+        m_VelocityX = 0.0f;
+        m_VelocityY = 0.0f;
+        m_Health = m_MaxHealth;
+        m_TrailSamples.clear();
     }
 
     bool Fighter::CanActGrounded() const
@@ -213,13 +266,10 @@ namespace Ashburn
 
     void Fighter::Move(float direction, float deltaTime)
     {
-        if (m_State == FighterState::Jump || m_State == FighterState::SuryaAwakening)
+        if (m_State == FighterState::Jump)
         {
-            if (m_State == FighterState::Jump)
-            {
-                m_Position.x += direction * 2.1f * deltaTime;
-                m_Position.x = glm::clamp(m_Position.x, -kArenaHalfWidth, kArenaHalfWidth);
-            }
+            m_Position.x += direction * 2.2f * deltaTime;
+            m_Position.x = glm::clamp(m_Position.x, -kArenaHalfWidth, kArenaHalfWidth);
             return;
         }
 
@@ -230,8 +280,8 @@ namespace Ashburn
 
         if (std::abs(direction) > 0.01f)
         {
-            float baseSpeed = (m_Archetype == CharacterArchetype::Arjuna) ? 3.95f : 3.45f;
-            float moveSpeed = m_WrathActive ? (baseSpeed * 1.42f) : baseSpeed;
+            float baseSpeed = (m_Archetype == CharacterArchetype::Arjuna) ? 4.05f : 3.55f;
+            float moveSpeed = m_WrathActive ? (baseSpeed * 1.45f) : baseSpeed;
             m_Position.x += direction * moveSpeed * deltaTime;
             m_Position.x = glm::clamp(m_Position.x, -kArenaHalfWidth, kArenaHalfWidth);
 
@@ -246,7 +296,6 @@ namespace Ashburn
 
     void Fighter::SetCrouching(bool crouching)
     {
-        if (m_State == FighterState::SuryaAwakening) return;
         if (crouching && (m_State == FighterState::Idle || m_State == FighterState::MoveForward || m_State == FighterState::MoveBackward))
         {
             m_State = FighterState::Crouch;
@@ -259,7 +308,7 @@ namespace Ashburn
 
     void Fighter::TriggerJump(float moveDir)
     {
-        if (!CanActGrounded() || m_State == FighterState::SuryaAwakening) return;
+        if (!CanActGrounded()) return;
 
         m_State = FighterState::Jump;
         m_StateTimer = 0.0f;
@@ -270,7 +319,6 @@ namespace Ashburn
 
     void Fighter::TriggerBackflip()
     {
-        if (m_State == FighterState::SuryaAwakening) return;
         if (!CanActGrounded() && m_State != FighterState::Block) return;
 
         SpawnEcho();
@@ -284,7 +332,7 @@ namespace Ashburn
 
     void Fighter::TriggerFrontFlipSlam()
     {
-        if (!CanActGrounded() || m_State == FighterState::SuryaAwakening) return;
+        if (!CanActGrounded()) return;
 
         SpawnEcho();
         m_State = FighterState::FrontFlipSlam;
@@ -293,13 +341,12 @@ namespace Ashburn
         m_HasHitThisAttack = false;
         m_HasSlamTriggered = false;
         m_VelocityY = 7.8f;
-        m_VelocityX = static_cast<float>(m_Facing) * (m_WrathActive ? 6.6f : 5.6f);
+        m_VelocityX = static_cast<float>(m_Facing) * (m_WrathActive ? 6.8f : 5.6f);
         m_LandedDustPending = true;
     }
 
     void Fighter::TriggerPunch(bool holdingDown)
     {
-        if (m_State == FighterState::SuryaAwakening) return;
         if (m_State == FighterState::Jump)
         {
             m_State = FighterState::AirSlash;
@@ -314,6 +361,9 @@ namespace Ashburn
         {
             if (holdingDown || m_State == FighterState::Crouch)
             {
+                // Pressing DOWN + J near your dropped sword picks it up!
+                if (!m_HasWeapon && TryPickupWeapon()) return;
+
                 m_State = FighterState::LowSlash;
                 m_StateTimer = 0.0f;
                 m_StrikeActive = false;
@@ -328,7 +378,7 @@ namespace Ashburn
             m_StateTimer = 0.0f;
             m_StrikeActive = false;
             m_HasHitThisAttack = false;
-            m_VelocityX = static_cast<float>(m_Facing) * (m_WrathActive ? 3.5f : 2.5f);
+            m_VelocityX = static_cast<float>(m_Facing) * (m_WrathActive ? 3.6f : 2.5f);
         }
         else if (m_State == FighterState::SlashCombo && m_ComboStep < 3 && m_StateTimer > 0.14f)
         {
@@ -338,7 +388,6 @@ namespace Ashburn
 
     void Fighter::TriggerKick(bool holdingDown)
     {
-        if (m_State == FighterState::SuryaAwakening) return;
         if (m_State == FighterState::Jump)
         {
             m_State = FighterState::JumpKick;
@@ -377,7 +426,6 @@ namespace Ashburn
 
     void Fighter::TriggerAstralDash()
     {
-        if (m_State == FighterState::SuryaAwakening) return;
         if (m_AstraEnergy < 50.0f) return;
         if (!CanActGrounded()) return;
 
@@ -403,7 +451,6 @@ namespace Ashburn
 
     void Fighter::SetBlocking(bool blocking)
     {
-        if (m_State == FighterState::SuryaAwakening) return;
         if (!CanActGrounded() && m_State != FighterState::Block)
         {
             return;
@@ -429,12 +476,13 @@ namespace Ashburn
         m_AstraEnergy = glm::clamp(m_AstraEnergy + amount, 0.0f, m_MaxAstra);
     }
 
-    HitOutcome Fighter::TakeHit(const StrikeInfo& strike, float knockbackDir)
+    HitOutcome Fighter::TakeHit(const StrikeInfo& strike, float knockbackDir, int attackerComboCount)
     {
         if (IsInvulnerable()) return HitOutcome::None;
 
         if (m_WrathActive)
         {
+            // Completely invincible during the 15-second Surya-Kavacha wrath!
             m_HitFlashTimer = 0.05f;
             return HitOutcome::Blocked;
         }
@@ -476,25 +524,25 @@ namespace Ashburn
         m_HitFlashTimer = strike.IsHeavy ? 0.18f : 0.12f;
         GainEnergy(14.0f);
 
+        // Fair disarm system: 3+ hit combo or heavy knockdown drops your weapon!
+        if (m_HasWeapon && (attackerComboCount >= 3 || (strike.CausesKnockdown && strike.IsHeavy)))
+        {
+            DropWeapon(knockbackDir);
+        }
+
         if (m_Health <= 0.0f)
         {
-            if (m_Archetype == CharacterArchetype::RivalWarrior && !m_WrathUsedThisRound)
-            {
-                m_WrathUsedThisRound = true;
-                m_Health = 1.0f;
-                m_State = FighterState::SuryaAwakening;
-                m_StateTimer = 0.0f;
-                m_SuryaTriggeredEvent = true;
-                m_VelocityX = 0.0f;
-                m_VelocityY = 0.0f;
-                m_TrailSamples.clear();
-                return HitOutcome::Hit;
-            }
-
+            DropWeapon(knockbackDir); // Weapon always falls off naturally on defeat
             m_State = FighterState::Defeated;
             m_VelocityX = knockbackDir * 1.85f;
             m_VelocityY = 0.0f;
             m_TrailSamples.clear();
+
+            if (m_Archetype == CharacterArchetype::RivalWarrior && !m_WrathUsedThisRound)
+            {
+                m_WrathUsedThisRound = true;
+                m_FirstDefeatEvent = true;
+            }
         }
         else if (strike.CausesKnockdown)
         {
@@ -535,31 +583,33 @@ namespace Ashburn
     {
         StrikeInfo info{};
         float dir = static_cast<float>(m_Facing);
-        float dmgMult = m_WrathActive ? 1.4f : 1.0f;
+        float dmgMult = m_WrathActive ? 1.45f : 1.0f;
+        float unarmedDmg = m_HasWeapon ? 1.0f : 0.55f;
+        float unarmedReach = m_HasWeapon ? 1.0f : 0.72f;
 
         switch (m_State)
         {
         case FighterState::SlashCombo:
-            info.WorldPos = m_Position + glm::vec3(dir * (m_ComboStep == 3 ? 1.42f : 1.25f), 1.05f, 0.0f);
-            info.Radius = (m_ComboStep == 3) ? 1.38f : 1.25f;
-            info.Damage = ((m_ComboStep == 3) ? 19.0f : (m_ComboStep == 2 ? 12.0f : 10.0f)) * dmgMult;
+            info.WorldPos = m_Position + glm::vec3(dir * (m_ComboStep == 3 ? 1.42f : 1.25f) * unarmedReach, 1.05f, 0.0f);
+            info.Radius = ((m_ComboStep == 3) ? 1.38f : 1.25f) * (m_HasWeapon ? 1.0f : 0.80f);
+            info.Damage = ((m_ComboStep == 3) ? 19.0f : (m_ComboStep == 2 ? 12.0f : 10.0f)) * dmgMult * unarmedDmg;
             info.Knockback = (m_ComboStep == 3) ? 6.4f : 3.6f;
-            info.CausesKnockdown = (m_ComboStep == 3);
+            info.CausesKnockdown = (m_ComboStep == 3) && m_HasWeapon;
             info.IsHeavy = (m_ComboStep == 3);
             break;
 
         case FighterState::LowSlash:
-            info.WorldPos = m_Position + glm::vec3(dir * 1.25f, 0.45f, 0.0f);
-            info.Radius = 1.22f;
-            info.Damage = 11.0f * dmgMult;
+            info.WorldPos = m_Position + glm::vec3(dir * 1.25f * unarmedReach, 0.45f, 0.0f);
+            info.Radius = 1.22f * (m_HasWeapon ? 1.0f : 0.80f);
+            info.Damage = 11.0f * dmgMult * unarmedDmg;
             info.Knockback = 3.2f;
             info.IsLow = true;
             break;
 
         case FighterState::AirSlash:
-            info.WorldPos = m_Position + glm::vec3(dir * 1.15f, 0.85f, 0.0f);
-            info.Radius = 1.30f;
-            info.Damage = 14.0f * dmgMult;
+            info.WorldPos = m_Position + glm::vec3(dir * 1.15f * unarmedReach, 0.85f, 0.0f);
+            info.Radius = 1.30f * (m_HasWeapon ? 1.0f : 0.80f);
+            info.Damage = 14.0f * dmgMult * unarmedDmg;
             info.Knockback = 4.2f;
             break;
 
@@ -591,9 +641,9 @@ namespace Ashburn
             break;
 
         case FighterState::FrontFlipSlam:
-            info.WorldPos = m_Position + glm::vec3(dir * 1.28f, 0.80f, 0.0f);
-            info.Radius = 1.48f;
-            info.Damage = 24.0f * dmgMult;
+            info.WorldPos = m_Position + glm::vec3(dir * 1.28f * unarmedReach, 0.80f, 0.0f);
+            info.Radius = 1.48f * (m_HasWeapon ? 1.0f : 0.85f);
+            info.Damage = 24.0f * dmgMult * unarmedDmg;
             info.Knockback = 6.8f;
             info.CausesKnockdown = true;
             info.IsHeavy = true;
@@ -602,7 +652,7 @@ namespace Ashburn
         case FighterState::AstralDash:
             info.WorldPos = m_Position + glm::vec3(dir * 1.35f, 1.05f, 0.0f);
             info.Radius = 1.45f;
-            info.Damage = 26.0f;
+            info.Damage = 26.0f * unarmedDmg;
             info.Knockback = 7.0f;
             info.CausesKnockdown = true;
             info.IsHeavy = true;
@@ -621,16 +671,55 @@ namespace Ashburn
         if (m_EchoTimer > 0.0f) m_EchoTimer = std::max(0.0f, m_EchoTimer - deltaTime);
         if (m_State == FighterState::Block) m_BlockTimer += deltaTime;
 
+        // Dropped weapon gravity & bounce physics
+        if (!m_HasWeapon)
+        {
+            if (m_State == FighterState::SuryaAwakening)
+            {
+                // During resurrection, Karna's sword magically levitates back into his hand!
+                m_DroppedWeaponPos = glm::mix(m_DroppedWeaponPos, m_LatestHiltWorld, 1.0f - std::exp(-3.5f * deltaTime));
+                m_DroppedWeaponRot = glm::mix(m_DroppedWeaponRot, 0.0f, 1.0f - std::exp(-4.0f * deltaTime));
+                if (m_StateTimer >= 3.2f) m_HasWeapon = true;
+            }
+            else if (m_DroppedWeaponPos.y > m_GroundY + 0.06f || m_DroppedWeaponVel.y > 0.0f)
+            {
+                m_DroppedWeaponVel.y -= 18.0f * deltaTime;
+                m_DroppedWeaponPos += m_DroppedWeaponVel * deltaTime;
+                m_DroppedWeaponRot += m_DroppedWeaponSpin * deltaTime;
+
+                if (m_DroppedWeaponPos.y <= m_GroundY + 0.06f)
+                {
+                    m_DroppedWeaponPos.y = m_GroundY + 0.06f;
+                    m_DroppedWeaponVel.x *= 0.45f;
+                    m_DroppedWeaponVel.y = (std::abs(m_DroppedWeaponVel.y) > 1.8f) ? (-m_DroppedWeaponVel.y * 0.28f) : 0.0f;
+                    m_DroppedWeaponSpin *= 0.35f;
+                }
+            }
+            else
+            {
+                // Settle flat on the battlefield dirt
+                m_DroppedWeaponPos.y = m_GroundY + 0.06f;
+                m_DroppedWeaponVel = glm::vec3(0.0f);
+                m_DroppedWeaponRot = glm::mix(m_DroppedWeaponRot, 88.0f, 1.0f - std::exp(-10.0f * deltaTime));
+            }
+            m_DroppedWeaponPos.x = glm::clamp(m_DroppedWeaponPos.x, -kArenaHalfWidth + 0.3f, kArenaHalfWidth - 0.3f);
+        }
+
+        // 15-second unbeatable Surya-Kavacha Wrath countdown
         if (m_WrathActive)
         {
             m_WrathTimer -= deltaTime;
-            m_Health = m_MaxHealth;
+            m_Health = m_MaxHealth * glm::clamp(m_WrathTimer / m_WrathDuration, 0.0f, 1.0f);
+            m_KavachaGlow = 1.0f;
             if (m_WrathTimer <= 0.0f)
             {
                 m_WrathActive = false;
+                m_KavachaGlow = 0.0f;
                 m_SuryaExpiredEvent = true;
                 m_Health = 0.0f;
+                DropWeapon(-static_cast<float>(m_Facing));
                 m_State = FighterState::Defeated;
+                m_StateTimer = 0.0f;
             }
         }
 
@@ -656,7 +745,7 @@ namespace Ashburn
         }
 
         bool wasAirborne = IsAirborne();
-        if (IsAirborne() || m_VelocityY > 0.0f)
+        if (m_State != FighterState::SuryaAwakening && (IsAirborne() || m_VelocityY > 0.0f))
         {
             m_VelocityY -= 22.0f * deltaTime;
             m_Position.y += m_VelocityY * deltaTime;
@@ -670,7 +759,8 @@ namespace Ashburn
 
         if (!IsAttacking() && m_State != FighterState::Backflip &&
             m_State != FighterState::Knockdown && m_State != FighterState::Defeated &&
-            m_State != FighterState::Victory && m_State != FighterState::SuryaAwakening)
+            m_State != FighterState::Victory && m_State != FighterState::SuryaAwakening &&
+            m_State != FighterState::PickingUp)
         {
             float dx = opponentX - m_Position.x;
             if (std::abs(dx) > 0.08f)
@@ -685,12 +775,47 @@ namespace Ashburn
         if (m_State == FighterState::SuryaAwakening)
         {
             m_StrikeActive = false;
+            float prog = glm::clamp(m_StateTimer / kAwakeningDuration, 0.0f, 1.0f);
+            // Gradually turn Kavacha chestplate golden-yellow as he floats!
+            m_KavachaGlow = glm::clamp((prog - 0.15f) / 0.65f, 0.0f, 1.0f);
+
+            // Smooth levitation up to +1.55f height, hold, then descend gracefully
+            if (m_StateTimer < 3.60f)
+            {
+                float lift = std::sin(glm::clamp(m_StateTimer / 2.60f, 0.0f, 1.0f) * 1.5708f);
+                float hover = std::sin(timeSeconds * 3.5f) * 0.06f;
+                m_Position.y = m_GroundY + lift * 1.55f + hover * lift;
+            }
+            else
+            {
+                float descendT = glm::clamp((m_StateTimer - 3.60f) / (kAwakeningDuration - 3.60f), 0.0f, 1.0f);
+                float smoothDesc = descendT * descendT * (3.0f - 2.0f * descendT);
+                m_Position.y = glm::mix(m_GroundY + 1.55f, m_GroundY, smoothDesc);
+            }
+
             if (m_StateTimer >= kAwakeningDuration)
             {
+                m_Position.y = m_GroundY;
+                m_LandedDustPending = true;
+                m_HasWeapon = true;
                 m_State = FighterState::Idle;
                 m_StateTimer = 0.0f;
                 m_WrathActive = true;
                 m_WrathTimer = m_WrathDuration;
+                m_KavachaGlow = 1.0f;
+            }
+        }
+        else if (m_State == FighterState::PickingUp)
+        {
+            m_StrikeActive = false;
+            if (m_StateTimer >= 0.30f && !m_HasWeapon)
+            {
+                m_HasWeapon = true;
+            }
+            if (m_StateTimer >= 0.44f)
+            {
+                m_State = FighterState::Idle;
+                m_StateTimer = 0.0f;
             }
         }
         else if (m_State == FighterState::Defeated)
@@ -849,14 +974,15 @@ namespace Ashburn
             m_StrikeActive = false;
         }
 
+        // Smooth, framerate-independent exponential damping for natural fluid motion
         FighterPose target = GetTargetPose(timeSeconds);
-        float blendSpeed = 18.0f;
-        if (IsAttacking() || m_State == FighterState::Backflip) blendSpeed = 34.0f;
-        else if (m_State == FighterState::Defeated)             blendSpeed = 6.5f;
-        else if (m_State == FighterState::Victory)              blendSpeed = 10.0f;
-        else if (m_State == FighterState::SuryaAwakening)       blendSpeed = 12.0f;
+        float blendRate = 16.0f;
+        if (IsAttacking() || m_State == FighterState::Backflip) blendRate = 28.0f;
+        else if (m_State == FighterState::Defeated)             blendRate = 5.5f;
+        else if (m_State == FighterState::Victory)              blendRate = 9.0f;
+        else if (m_State == FighterState::SuryaAwakening)       blendRate = 4.5f;
 
-        float t = glm::clamp(blendSpeed * deltaTime, 0.0f, 1.0f);
+        float t = 1.0f - std::exp(-blendRate * deltaTime);
         m_CurrentPose = LerpPose(m_CurrentPose, target, t);
 
         if (m_State == FighterState::Backflip || m_State == FighterState::FrontFlipSlam)
@@ -866,9 +992,10 @@ namespace Ashburn
 
         ComputeSwordWorldPoints(m_CurrentPose, m_LatestHiltWorld, m_LatestTipWorld);
 
-        bool emitTrail = (m_State == FighterState::SlashCombo || m_State == FighterState::LowSlash ||
+        bool emitTrail = m_HasWeapon &&
+                         (m_State == FighterState::SlashCombo || m_State == FighterState::LowSlash ||
                           m_State == FighterState::AirSlash || m_State == FighterState::FrontFlipSlam ||
-                          m_State == FighterState::AstralDash || m_WrathActive ||
+                          m_State == FighterState::AstralDash ||
                           (m_State == FighterState::Victory && m_StateTimer >= 0.55f && m_StateTimer <= 1.55f));
 
         if (emitTrail && deltaTime > 0.0005f)
@@ -916,6 +1043,30 @@ namespace Ashburn
                 silShader.SetVec3("uEmissiveColor", arcColor);
                 silShader.SetMat4("uModel", m);
                 anatomy.Box->Draw();
+            }
+        }
+
+        // Draw dropped weapon lying on the battlefield dirt (if disarmed / fallen)
+        if (!m_HasWeapon)
+        {
+            bool isKarna = (m_Archetype == CharacterArchetype::RivalWarrior);
+            glm::mat4 dropMat = glm::translate(glm::mat4(1.0f), m_DroppedWeaponPos);
+            dropMat = glm::rotate(dropMat, glm::radians(m_DroppedWeaponRot), glm::vec3(0.0f, 0.0f, 1.0f));
+            glm::vec3 ink(0.01f, 0.01f, 0.012f);
+
+            silShader.SetVec3("uBodyColor", ink);
+            silShader.SetFloat("uEmissiveMix", 0.0f);
+            if (sprites && sprites->Weapon)
+            {
+                if (isKarna)
+                    DrawTexturedLimb(sprites, sprites->Weapon, dropMat, -0.14f, 0.14f, -0.24f, m_BladeLength + 0.08f, ink, silShader);
+                else
+                    DrawTexturedLimb(sprites, sprites->Weapon, dropMat, -0.085f, 0.085f, -0.24f, m_BladeLength + 0.06f, ink, silShader);
+            }
+            else if (m_WeaponMesh != nullptr)
+            {
+                silShader.SetMat4("uModel", dropMat);
+                m_WeaponMesh->Draw();
             }
         }
 
@@ -1037,48 +1188,25 @@ namespace Ashburn
             anatomy.Dhoti->Draw();
         }
 
-        // --- TORSO & KAVACHA ARMOUR RENDERING ---
+        // --- TORSO & GRADUAL GOLDEN KAVACHA ARMOUR ---
+        // Gradually blends Karna's torso PNG from pitch-black to glowing golden-yellow!
+        glm::vec3 torsoColor = bodyColor;
+        if (isKarna && m_KavachaGlow > 0.01f && !isGhostEcho)
+        {
+            torsoColor = glm::mix(bodyColor, glm::vec3(0.98f, 0.78f, 0.16f), m_KavachaGlow);
+        }
+
         if (sprites && sprites->Torso)
         {
             glm::mat4 torsoQuadMat = torsoMat * Make2DTransform(glm::vec2(0.0f), 0.0f, glm::vec2(1.0f), 0.02f);
-            if (isKarna)
-            {
-                // Draw solid black base body underneath
-                DrawTexturedLimb(sprites, sprites->Torso, torsoQuadMat, -0.34f, 0.34f, -0.08f, 0.60f, bodyColor, silShader);
-
-                // If Karna's Surya-Kavacha wrath is active, overlay a gleaming golden-yellow Kavach chestplate!
-                if (m_WrathActive && !isGhostEcho)
-                {
-                    Shader* prevShader = sprites->SpriteShader;
-                    // Switch to emissive shader for pure golden yellow Kavach armour
-                    silShader.Bind();
-                    silShader.SetFloat("uEmissiveMix", 1.0f);
-                    silShader.SetVec3("uEmissiveColor", glm::vec3(1.0f, 0.84f, 0.12f)); // Pure golden yellow
-
-                    glm::mat4 kavachMat = torsoMat * Make2DTransform(glm::vec2(0.0f, 0.18f), 0.0f, glm::vec2(0.68f, 0.52f), 0.028f);
-                    silShader.SetMat4("uModel", kavachMat);
-                    anatomy.Box->Draw();
-
-                    // Restore sprite shader
-                    prevShader->Bind();
-                }
-            }
-            else
-            {
-                DrawTexturedLimb(sprites, sprites->Torso, torsoQuadMat, -0.26f, 0.26f, -0.08f, 0.58f, bodyColor, silShader);
-            }
+            DrawTexturedLimb(sprites, sprites->Torso, torsoQuadMat, isKarna ? -0.34f : -0.26f, isKarna ? 0.34f : 0.26f, -0.08f, isKarna ? 0.60f : 0.58f, torsoColor, silShader);
         }
         else
         {
+            silShader.SetVec3("uBodyColor", torsoColor);
             silShader.SetMat4("uModel", torsoMat * Make2DTransform(glm::vec2(0.0f, 0.0f), 0.0f, glm::vec2(bulk, 1.0f), 0.02f));
             anatomy.Torso->Draw();
-            if (isKarna)
-            {
-                silShader.SetMat4("uModel", torsoMat * Make2DTransform(glm::vec2(-0.14f, 0.50f), 118.0f, glm::vec2(0.48f, 0.34f), 0.028f));
-                anatomy.Dhoti->Draw();
-                silShader.SetMat4("uModel", torsoMat * Make2DTransform(glm::vec2(0.14f, 0.50f), -118.0f, glm::vec2(0.48f, 0.34f), 0.028f));
-                anatomy.Dhoti->Draw();
-            }
+            silShader.SetVec3("uBodyColor", bodyColor);
         }
 
         glm::mat4 headMat = torsoMat * Make2DTransform(glm::vec2(0.02f, 0.51f), pose.HeadTiltZ, glm::vec2(1.0f), 0.025f);
@@ -1093,18 +1221,6 @@ namespace Ashburn
         {
             silShader.SetMat4("uModel", headMat);
             anatomy.HeadProfile->Draw();
-            if (isKarna)
-            {
-                silShader.SetMat4("uModel", headMat * Make2DTransform(glm::vec2(-0.06f, 0.14f), -52.0f + pose.ScarfTrailZ * 0.2f, glm::vec2(0.32f, 0.42f), 0.022f));
-                anatomy.Dhoti->Draw();
-            }
-            else
-            {
-                silShader.SetMat4("uModel", headMat * Make2DTransform(glm::vec2(-0.02f, 0.28f), 0.0f, glm::vec2(0.048f, 0.044f), 0.026f));
-                anatomy.JointCircle->Draw();
-                silShader.SetMat4("uModel", headMat * Make2DTransform(glm::vec2(-0.07f, 0.08f), -44.0f, glm::vec2(0.24f, 0.28f), 0.022f));
-                anatomy.Dhoti->Draw();
-            }
         }
 
         glm::mat4 leadShoulder = torsoMat * Make2DTransform(glm::vec2(0.11f * bulk, 0.45f), pose.LeadShoulderZ, glm::vec2(1.0f), 0.03f);
@@ -1119,33 +1235,37 @@ namespace Ashburn
         silShader.SetMat4("uModel", leadElbow * Make2DTransform(glm::vec2(0.0f), 0.0f, glm::vec2(bulk, 1.0f)));
         anatomy.Forearm->Draw();
 
-        glm::mat4 weaponSocket;
-        if (m_WeaponSheathed && !isGhostEcho)
+        // Only draw weapon in hand/scabbard if the fighter currently holds it!
+        if (m_HasWeapon)
         {
-            weaponSocket = torsoMat * Make2DTransform(glm::vec2(0.04f, 0.04f), 118.0f, glm::vec2(1.0f), 0.022f);
-        }
-        else
-        {
-            weaponSocket = leadElbow * Make2DTransform(glm::vec2(0.0f, -0.28f), pose.WeaponPitchZ, glm::vec2(1.0f), 0.035f);
-        }
-
-        if (sprites && sprites->Weapon)
-        {
-            if (isKarna)
-                DrawTexturedLimb(sprites, sprites->Weapon, weaponSocket, -0.14f, 0.14f, -0.24f, m_BladeLength + 0.08f, bodyColor, silShader);
+            glm::mat4 weaponSocket;
+            if (m_WeaponSheathed && !isGhostEcho)
+            {
+                weaponSocket = torsoMat * Make2DTransform(glm::vec2(0.04f, 0.04f), 118.0f, glm::vec2(1.0f), 0.022f);
+            }
             else
-                DrawTexturedLimb(sprites, sprites->Weapon, weaponSocket, -0.085f, 0.085f, -0.24f, m_BladeLength + 0.06f, bodyColor, silShader);
-        }
-        else if (m_WeaponMesh != nullptr)
-        {
-            silShader.SetMat4("uModel", weaponSocket);
-            m_WeaponMesh->Draw();
+            {
+                weaponSocket = leadElbow * Make2DTransform(glm::vec2(0.0f, -0.28f), pose.WeaponPitchZ, glm::vec2(1.0f), 0.035f);
+            }
+
+            if (sprites && sprites->Weapon)
+            {
+                if (isKarna)
+                    DrawTexturedLimb(sprites, sprites->Weapon, weaponSocket, -0.14f, 0.14f, -0.24f, m_BladeLength + 0.08f, bodyColor, silShader);
+                else
+                    DrawTexturedLimb(sprites, sprites->Weapon, weaponSocket, -0.085f, 0.085f, -0.24f, m_BladeLength + 0.06f, bodyColor, silShader);
+            }
+            else if (m_WeaponMesh != nullptr)
+            {
+                silShader.SetMat4("uModel", weaponSocket);
+                m_WeaponMesh->Draw();
+            }
         }
     }
 
     FighterPose Fighter::GetTargetPose(float timeSeconds) const
     {
-        float breathe = std::sin(timeSeconds * (m_WrathActive ? 8.2f : 4.2f));
+        float breathe = std::sin(timeSeconds * (m_WrathActive ? 7.2f : 4.2f));
         float sway = std::cos(timeSeconds * 2.1f);
         float velDrag = glm::clamp(-m_VelocityX * static_cast<float>(m_Facing) * 5.0f, -40.0f, 40.0f);
         FighterPose p{};
@@ -1157,14 +1277,14 @@ namespace Ashburn
         switch (m_State)
         {
         case FighterState::Idle:
-            p.HipOffsetY = -0.22f + breathe * 0.016f;
-            p.TorsoLeanZ = -21.0f + breathe * (m_WrathActive ? 4.0f : 2.0f);
-            p.HeadTiltZ = 17.0f - breathe * 1.2f;
-            p.LeadShoulderZ = 60.0f + breathe * 3.5f;
-            p.LeadElbowZ = 10.0f + sway * 3.0f;
+            p.HipOffsetY = -0.22f + breathe * 0.018f;
+            p.TorsoLeanZ = -21.0f + breathe * (m_WrathActive ? 4.0f : 2.2f);
+            p.HeadTiltZ = 17.0f - breathe * 1.4f;
+            p.LeadShoulderZ = m_HasWeapon ? (60.0f + breathe * 3.5f) : (48.0f + breathe * 4.0f);
+            p.LeadElbowZ = m_HasWeapon ? (10.0f + sway * 3.0f) : (74.0f + sway * 4.0f);
             p.WeaponPitchZ = (isKarna ? -142.0f : -154.0f) + breathe * 2.5f;
-            p.RearShoulderZ = -38.0f - breathe * 4.5f;
-            p.RearElbowZ = 18.0f + breathe * 6.0f;
+            p.RearShoulderZ = m_HasWeapon ? (-38.0f - breathe * 4.5f) : (22.0f - breathe * 4.0f);
+            p.RearElbowZ = m_HasWeapon ? (18.0f + breathe * 6.0f) : (82.0f + breathe * 5.0f);
             p.LeadFootTarget = glm::vec2(0.56f, 0.0f);
             p.RearFootTarget = glm::vec2(-0.54f, 0.0f);
             p.ScarfTrailZ = -8.0f + breathe * 5.0f + velDrag;
@@ -1185,7 +1305,7 @@ namespace Ashburn
             p.TorsoLeanZ = (m_State == FighterState::MoveForward) ? (-22.0f + s * 3.0f) : (-5.0f + s * 3.0f);
             p.HeadTiltZ = 14.0f;
             p.LeadShoulderZ = 56.0f + s * 11.0f;
-            p.LeadElbowZ = 14.0f - s * 5.0f;
+            p.LeadElbowZ = m_HasWeapon ? (14.0f - s * 5.0f) : (68.0f - s * 6.0f);
             p.WeaponPitchZ = (isKarna ? -142.0f : -148.0f) - s * 4.0f;
             p.RearShoulderZ = -36.0f - s * 22.0f;
             p.RearElbowZ = 24.0f + std::max(0.0f, -s) * 26.0f;
@@ -1195,6 +1315,20 @@ namespace Ashburn
             p.ScarfTrailZ = (m_State == FighterState::MoveForward) ? (-26.0f + s * 8.0f) : 14.0f;
             break;
         }
+
+        case FighterState::PickingUp:
+            // Realistic crouch & reach down to grab the dropped blade off the dirt
+            p.HipOffsetY = -0.52f;
+            p.TorsoLeanZ = -48.0f;
+            p.HeadTiltZ = 24.0f;
+            p.LeadShoulderZ = 24.0f;
+            p.LeadElbowZ = 8.0f;
+            p.RearShoulderZ = -45.0f;
+            p.RearElbowZ = 32.0f;
+            p.LeadFootTarget = glm::vec2(0.46f, 0.0f);
+            p.RearFootTarget = glm::vec2(-0.42f, 0.0f);
+            p.ScarfTrailZ = -18.0f;
+            break;
 
         case FighterState::Crouch:
             p.HipOffsetY = -0.44f + breathe * 0.01f;
@@ -1533,22 +1667,23 @@ namespace Ashburn
 
         case FighterState::SuryaAwakening:
         {
+            // Floating divine levitation pose bathed in solar light
             p.UseFootIK = false;
-            p.BodySpinZ = 18.0f;
-            p.RootOffsetY = -0.34f;
-            p.HipOffsetY = -0.26f;
-            p.TorsoLeanZ = 32.0f;
-            p.HeadTiltZ = -24.0f;
-            p.LeadShoulderZ = 14.0f;
-            p.LeadElbowZ = 78.0f;
-            p.WeaponPitchZ = -135.0f;
-            p.RearShoulderZ = -22.0f;
-            p.RearElbowZ = 44.0f;
-            p.LeadHipZ = 85.0f;
-            p.LeadKneeZ = -98.0f;
-            p.RearHipZ = -32.0f;
-            p.RearKneeZ = -84.0f;
-            p.ScarfTrailZ = 25.0f;
+            p.BodySpinZ = 0.0f;
+            p.RootOffsetY = 0.0f;
+            p.HipOffsetY = 0.0f;
+            p.TorsoLeanZ = 16.0f;
+            p.HeadTiltZ = -24.0f; // Head tilted back toward the sunbeam
+            p.LeadShoulderZ = 48.0f;
+            p.LeadElbowZ = 22.0f;
+            p.WeaponPitchZ = -140.0f;
+            p.RearShoulderZ = -56.0f;
+            p.RearElbowZ = 18.0f;
+            p.LeadHipZ = 18.0f;
+            p.LeadKneeZ = -34.0f;
+            p.RearHipZ = -14.0f;
+            p.RearKneeZ = -26.0f;
+            p.ScarfTrailZ = -24.0f + breathe * 8.0f;
             break;
         }
 

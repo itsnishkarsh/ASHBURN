@@ -35,6 +35,7 @@ namespace Ashburn
         Block,
         HitStun,
         Knockdown,
+        PickingUp,
         SuryaAwakening,
         Defeated,
         Victory
@@ -142,11 +143,20 @@ namespace Ashburn
         void TriggerKick(bool holdingDown = false);
         void TriggerAstralDash();
         void TriggerVictory();
+        void ForceUnsheatheIdle();
+        void TriggerSuryaAscension();
         void SetBlocking(bool blocking);
         void GainEnergy(float amount);
         void SetHealth(float hp) { m_Health = glm::clamp(hp, 0.0f, m_MaxHealth); }
+        void SetFacing(int dir) { m_Facing = (dir >= 0) ? 1 : -1; }
 
-        HitOutcome TakeHit(const StrikeInfo& strike, float knockbackDir);
+        // Weapon disarm & pickup system
+        bool HasWeapon() const { return m_HasWeapon; }
+        const glm::vec3& GetDroppedWeaponPos() const { return m_DroppedWeaponPos; }
+        void DropWeapon(float knockbackDir);
+        bool TryPickupWeapon();
+
+        HitOutcome TakeHit(const StrikeInfo& strike, float knockbackDir, int attackerComboCount = 1);
         void ApplyParryStagger(float knockbackDir);
 
         void Update(float deltaTime, float timeSeconds, float opponentX);
@@ -168,12 +178,11 @@ namespace Ashburn
 
         bool IsWrathActive() const { return m_WrathActive; }
         bool IsAwakening() const { return m_State == FighterState::SuryaAwakening; }
-        bool IsSuryaAscending() const { return m_State == FighterState::SuryaAwakening; }
         float GetSuryaAscensionProgress() const;
         float GetWrathTimer() const { return m_WrathTimer; }
         float GetWrathDuration() const { return m_WrathDuration; }
 
-        bool ConsumeSuryaTriggered();
+        bool ConsumeFirstDefeat();
         bool ConsumeSuryaExpired();
 
         bool IsStrikeActive() const { return m_StrikeActive && !m_HasHitThisAttack; }
@@ -207,11 +216,20 @@ namespace Ashburn
         bool m_HasSlamTriggered = false;
         bool m_WeaponSheathed = false;
 
+        // Disarm / dropped weapon physics
+        bool m_HasWeapon = true;
+        glm::vec3 m_DroppedWeaponPos{ 0.0f };
+        glm::vec3 m_DroppedWeaponVel{ 0.0f };
+        float m_DroppedWeaponRot = 0.0f;
+        float m_DroppedWeaponSpin = 0.0f;
+
+        // Surya-Kavacha 15-second resurrection wrath
         bool m_WrathUsedThisRound = false;
         bool m_WrathActive = false;
         float m_WrathTimer = 0.0f;
-        float m_WrathDuration = 15.0f; // Exactly 15 seconds of final battle
-        bool m_SuryaTriggeredEvent = false;
+        float m_WrathDuration = 15.0f;
+        float m_KavachaGlow = 0.0f;
+        bool m_FirstDefeatEvent = false;
         bool m_SuryaExpiredEvent = false;
 
         bool m_StrikeActive = false;

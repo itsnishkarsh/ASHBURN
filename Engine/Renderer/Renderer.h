@@ -21,6 +21,14 @@ namespace Ashburn
         Chapter3_Khandava_Inferno
     };
 
+    enum class SuryaCinematicPhase
+    {
+        None,
+        FakeVictory,
+        TypingWarning,
+        LightBeamAscension
+    };
+
     struct SparkParticle
     {
         glm::vec3 Pos;
@@ -42,7 +50,8 @@ namespace Ashburn
 
     struct CharacterTextures
     {
-        Texture Head, Torso, Coat, UpperArm, Forearm, Thigh, Calf, Foot, Weapon;
+        Texture Head, Torso, Coat, UpperArm, Forearm, Thigh, Calf, Foot, Weapon, Portrait;
+        bool HasPortrait = false;
         CharacterSpriteSet Set{};
         void DestroyAll();
     };
@@ -116,15 +125,18 @@ namespace Ashburn
         int m_AIMode = 0;
         bool m_AIQueuedCounter = false;
 
+        // Best-of-3 (First to 2 Wins)
         int m_ArjunaWins = 0;
         int m_KarnaWins = 0;
         int m_CurrentRound = 1;
-        float m_ArjunaCarryHealth = 110.0f;
         float m_RoundIntroTimer = 0.0f;
         float m_RoundEndTimer = 0.0f;
         bool m_RoundOver = false;
         bool m_MatchOver = false;
         std::string m_BannerText;
+
+        SuryaCinematicPhase m_SuryaPhase = SuryaCinematicPhase::None;
+        float m_SuryaPhaseTimer = 0.0f;
 
         float m_ArjunaDisplayHealth = 110.0f;
         float m_KarnaDisplayHealth = 100.0f;
@@ -144,13 +156,14 @@ namespace Ashburn
         bool m_PrevK = false;
         bool m_PrevI = false;
         bool m_PrevU = false;
+        bool m_PrevE = false;
         bool m_PrevSpace = false;
         bool m_PrevUp = false;
 
         void InitSpriteQuad();
         void LoadCharacterSprites(CharacterTextures& outTex, const std::string& folder);
         void ResetMatch();
-        void StartRound(bool preserveArjunaHealth);
+        void StartRound();
         void UpdateDynamicCamera(float deltaTime);
         void UpdateKarnaAI(float deltaTime);
         void ResolveStrike(Fighter& attacker, Fighter& defender, const glm::vec3& sparkColor, bool isPlayerAttack);
@@ -159,6 +172,7 @@ namespace Ashburn
         void SpawnDustPuff(const glm::vec3& origin, int count = 10);
         void DrawChapterBackdrop();
         void DrawChariotWall(float worldX, int facingDir, float timeSeconds);
+        void DrawSuryaLightBeam(const glm::mat4& viewProj);
         void DrawJaggedGround(const glm::mat4& viewProj);
         void DrawFallbackKurukshetraBackdrop(float w, float h, float tSec);
         void DrawDuelHUD();
