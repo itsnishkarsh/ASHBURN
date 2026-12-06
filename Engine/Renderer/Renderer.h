@@ -38,6 +38,13 @@ namespace Ashburn
         HoldImpact
     };
 
+    enum class PashupataPhase
+    {
+        None,
+        Meditate,
+        LightningStrike
+    };
+
     struct SparkParticle
     {
         glm::vec3 Pos;
@@ -130,6 +137,7 @@ namespace Ashburn
         float m_CamZ = 6.00f;
 
         float m_LastFrameTime = 0.0f;
+        float m_SimAccumulator = 0.0f;
         float m_SimTimeSeconds = 0.0f;
         bool m_IsPaused = false;
         bool m_PrevPauseKey = false;
@@ -159,6 +167,13 @@ namespace Ashburn
         SuryaCinematicPhase m_SuryaPhase = SuryaCinematicPhase::None;
         float m_SuryaPhaseTimer = 0.0f;
 
+        PashupataPhase m_PashupataPhase = PashupataPhase::None;
+        float m_PashupataTimer = 0.0f;
+        int m_PashupataStrikesDone = 0;
+        float m_LightningFlashTimer = 0.0f;
+        float m_NextBoltTimer = 0.0f;
+        int m_BoltSeed = 1;
+
         FinisherPhase m_FinisherPhase = FinisherPhase::None;
         float m_FinisherTimer = 0.0f;
         bool m_ArjunaWonMatch = true;
@@ -172,23 +187,20 @@ namespace Ashburn
         float m_ArjunaComboTimer = 0.0f;
         int m_KarnaCombo = 0;
         float m_KarnaComboTimer = 0.0f;
-        float m_ComboSlowMoTimer = 0.0f;
 
         float m_HitStopTimer = 0.0f;
         float m_SlowMoTimer = 0.0f;
         float m_CameraShake = 0.0f;
         bool m_Initialized = false;
 
-        bool m_PrevJ = false;
-        bool m_PrevK = false;
-        bool m_PrevI = false;
-        bool m_PrevU = false;
-        bool m_PrevE = false;
-        bool m_PrevSpace = false;
-        bool m_PrevUp = false;
+        bool m_PrevJ = false, m_PrevK = false, m_PrevI = false, m_PrevU = false, m_PrevQ = false;
+        bool m_PrevE = false, m_PrevSpace = false, m_PrevUp = false;
+        bool m_PendingJ = false, m_PendingK = false, m_PendingI = false, m_PendingU = false, m_PendingQ = false;
+        bool m_PendingE = false, m_PendingSpace = false, m_PendingUp = false;
 
         void InitSpriteQuad();
         void LoadCharacterSprites(CharacterTextures& outTex, const std::string& folder);
+        void PollInputs(float deltaTime);
         void ResetMatch();
         void StartRound();
         void StartMatchFinisher(bool arjunaWon);
@@ -201,6 +213,7 @@ namespace Ashburn
         void DrawChapterBackdrop();
         void DrawChariotWall(float worldX, int facingDir, float timeSeconds);
         void DrawSuryaLightBeam(const glm::mat4& viewProj);
+        void DrawPashupataLightning(const glm::mat4& viewProj);
         void DrawJaggedGround(const glm::mat4& viewProj);
         void DrawFallbackKurukshetraBackdrop(float w, float h, float tSec);
         void DrawDuelHUD();

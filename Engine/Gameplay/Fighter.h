@@ -5,6 +5,7 @@
 #include "Renderer/Texture.h"
 
 #include <glm/glm.hpp>
+#include <algorithm>
 #include <deque>
 #include <string>
 
@@ -37,6 +38,7 @@ namespace Ashburn
         Knockdown,
         PickingUp,
         SuryaAwakening,
+        PashupataMeditate,
         KneelDefeat,
         ExecuteFinisher,
         Defeated,
@@ -149,8 +151,13 @@ namespace Ashburn
         void TriggerExecuteFinisher();
         void ForceUnsheatheIdle();
         void TriggerSuryaAscension();
+        void TriggerPashupataMeditate();
+        void TriggerPashupataSlash();
+        void StartAstraWrath(float duration = 11.5f);
         void SetBlocking(bool blocking);
         void GainEnergy(float amount);
+        void ConsumeFullEnergy() { m_AstraEnergy = 0.0f; }
+        void ReduceWrathTimer(float seconds) { if (m_WrathActive) m_WrathTimer = std::max(0.1f, m_WrathTimer - seconds); }
         void SetHealth(float hp) { m_Health = glm::clamp(hp, 0.0f, m_MaxHealth); }
         void SetFacing(int dir) { m_Facing = (dir >= 0) ? 1 : -1; }
         void SetPositionX(float x) { m_Position.x = glm::clamp(x, -7.80f, 7.80f); }
@@ -176,11 +183,14 @@ namespace Ashburn
         float GetHealth() const { return m_Health; }
         float GetMaxHealth() const { return m_MaxHealth; }
         float GetAstraEnergy() const { return m_AstraEnergy; }
+        float GetAstraGlow() const { return m_AstraGlow; }
         bool IsAirborne() const { return m_Position.y > m_GroundY + 0.02f; }
         bool IsInvulnerable() const;
         bool IsAttacking() const;
 
         bool IsWrathActive() const { return m_WrathActive; }
+        bool IsAstraWrathActive() const { return m_AstraWrathActive; }
+        float GetAstraWrathTimer() const { return m_AstraWrathTimer; }
         bool IsAwakening() const { return m_State == FighterState::SuryaAwakening; }
         float GetSuryaAscensionProgress() const;
         float GetWrathTimer() const { return m_WrathTimer; }
@@ -188,12 +198,15 @@ namespace Ashburn
 
         bool ConsumeFirstDefeat();
         bool ConsumeSuryaExpired();
+        bool ConsumeAstraWrathExpired();
 
         bool IsStrikeActive() const { return m_StrikeActive && !m_HasHitThisAttack; }
         void MarkAttackLanded() { m_HasHitThisAttack = true; }
         StrikeInfo GetStrikeInfo() const;
 
         bool ConsumeLandingDust(glm::vec3& outPos);
+        bool ConsumeStepDust(glm::vec3& outPos);
+        bool ConsumeSheatheSound();
 
     private:
         std::string m_Name;
@@ -217,8 +230,11 @@ namespace Ashburn
         int m_ComboStep = 0;
         bool m_ComboQueued = false;
         bool m_LandedDustPending = false;
+        bool m_StepDustPending = false;
+        float m_StepDustTimer = 0.0f;
         bool m_HasSlamTriggered = false;
         bool m_WeaponSheathed = false;
+        bool m_SheatheSoundPending = false;
 
         bool m_HasWeapon = true;
         glm::vec3 m_DroppedWeaponPos{ 0.0f };
@@ -231,6 +247,10 @@ namespace Ashburn
         float m_WrathTimer = 0.0f;
         float m_WrathDuration = 15.0f;
         float m_KavachaGlow = 0.0f;
+        float m_AstraGlow = 0.0f;
+        bool m_AstraWrathActive = false;
+        float m_AstraWrathTimer = 0.0f;
+        bool m_AstraWrathExpiredEvent = false;
         bool m_FirstDefeatEvent = false;
         bool m_SuryaExpiredEvent = false;
 
