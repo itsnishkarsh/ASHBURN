@@ -90,18 +90,34 @@ namespace Ashburn
             if (LoadWavFile("Assets/Audio/karn_bg.wav", m_KarnaBgBuffer))
                 std::cout << "[Audio] Loaded Karna theme: Assets/Audio/karn_bg.wav\n";
             if (LoadWavFile("Assets/Audio/arjuna_bg.wav", m_ArjunaBgBuffer))
-                std::cout << "[Audio] Loaded Arjuna 20s theme: Assets/Audio/arjuna_bg.wav\n";
+                std::cout << "[Audio] Loaded Arjuna theme: Assets/Audio/arjuna_bg.wav\n";
 
             m_Initialized = true;
             return true;
         }
 
-        void AdjustMusicVolume(float delta) { m_MusicVolume = std::max(0.0f, std::min(1.0f, m_MusicVolume + delta)); if (m_MusicVolume > 0.01f) m_MusicMuted = false; }
-        void AdjustSfxVolume(float delta)   { m_SfxVolume = std::max(0.0f, std::min(1.0f, m_SfxVolume + delta)); }
-        void ToggleMusicMute()              { m_MusicMuted = !m_MusicMuted; }
-        bool IsMusicMuted() const           { return m_MusicMuted; }
-        float GetMusicVolume() const        { return m_MusicMuted ? 0.0f : m_MusicVolume; }
-        float GetSfxVolume() const          { return m_SfxVolume; }
+        void AdjustMusicVolume(float delta)
+        {
+            m_MusicVolume = std::max(0.0f, std::min(1.0f, m_MusicVolume + delta));
+            if (m_MusicVolume > 0.01f) m_MusicMuted = false;
+            ApplyMusicGainsNow();
+        }
+
+        void AdjustSfxVolume(float delta)
+        {
+            m_SfxVolume = std::max(0.0f, std::min(1.0f, m_SfxVolume + delta));
+        }
+
+        void ToggleMusicMute()
+        {
+            m_MusicMuted = !m_MusicMuted;
+            ApplyMusicGainsNow();
+        }
+
+        bool IsMusicMuted() const     { return m_MusicMuted; }
+        float GetMusicVolume() const  { return m_MusicMuted ? 0.0f : m_MusicVolume; }
+        float GetRawMusicVolume() const { return m_MusicVolume; }
+        float GetSfxVolume() const    { return m_SfxVolume; }
         bool HasCustomSound(SoundId id) const { auto it = m_HasCustom.find(id); return it != m_HasCustom.end() && it->second; }
 
         void SetMixState(AudioMixState state) { m_MixState = state; }
@@ -112,7 +128,7 @@ namespace Ashburn
             StopKarnaTheme();
             StopArjunaTheme(false);
             m_MixState = AudioMixState::NormalCombat;
-            m_BgmGain = 0.22f;
+            m_BgmGain = 0.45f;
             if (m_BgmStream && !m_BgmBuffer.empty())
             {
                 SDL_ClearAudioStream(m_BgmStream);
@@ -131,6 +147,7 @@ namespace Ashburn
             if (m_BgmStream) { SDL_SetAudioStreamGain(m_BgmStream, 0.0f); SDL_PauseAudioStreamDevice(m_BgmStream); }
             SDL_ClearAudioStream(m_KarnaBgStream);
             SDL_PutAudioStreamData(m_KarnaBgStream, m_KarnaBgBuffer.data(), static_cast<int>(m_KarnaBgBuffer.size() * sizeof(float)));
+            SDL_SetAudioStreamGain(m_KarnaBgStream, 0.85f * GetMusicVolume());
             SDL_ResumeAudioStreamDevice(m_KarnaBgStream);
         }
 
@@ -151,6 +168,7 @@ namespace Ashburn
                 m_ArjunaBgActive = true;
                 SDL_ClearAudioStream(m_ArjunaBgStream);
                 SDL_PutAudioStreamData(m_ArjunaBgStream, m_ArjunaBgBuffer.data(), static_cast<int>(m_ArjunaBgBuffer.size() * sizeof(float)));
+                SDL_SetAudioStreamGain(m_ArjunaBgStream, 0.85f * GetMusicVolume());
                 SDL_ResumeAudioStreamDevice(m_ArjunaBgStream);
             }
             else
@@ -179,40 +197,19 @@ namespace Ashburn
             }
 
             if (m_SfxDuckTimer > 0.0f) m_SfxDuckTimer = std::max(0.0f, m_SfxDuckTimer - deltaTime);
-            float duckFactor = (m_SfxDuckTimer > 0.0f) ? 0.60f : 1.0f;
+            float duckFactor = (m_SfxDuckTimer > 0.0f) ? 0.65f : 1.0f;
             float musicMaster = GetMusicVolume();
 
-            float targetBgmGain    = 0.22f * duckFactor;
+            float targetBgmGain    = 0.45f * duckFactor;
             float targetKarnaGain  = 0.0f;
             float targetArjunaGain = 0.0f;
 
-            if (m_MixState == AudioMixState::ResurrectionSilence)
-            {
-                targetBgmGain = 0.0f;
-            }
-            else if (m_MixState == AudioMixState::KarnaAscension)
-            {
-                targetBgmGain = 0.0f; targetKarnaGain = 0.85f;
-            }
-            else if (m_MixState == AudioMixState::KarnaWrath)
-            {
-                targetBgmGain = 0.0f; targetKarnaGain = 0.62f * duckFactor;
-            }
-            else if (m_MixState == AudioMixState::ArjunaPashupata)
-            {
-                targetBgmGain = 0.0f; targetArjunaGain = 0.82f * duckFactor;
-            }
-            else if (m_MixState == AudioMixState::BothWrath)
-            {
-                // Both warriors in Wrath -> Normal BGM takes center stage!
-                targetBgmGain = 0.40f * duckFactor;
-                targetKarnaGain = 0.0f;
-                targetArjunaGain = 0.0f;
-            }
-            else if (m_MixState == AudioMixState::FinisherCutscene)
-            {
-                targetBgmGain = 0.06f * duckFactor;
-            }
+            if (m_MixState == AudioMixState::ResurrectionSilence)    { targetBgmGain = 0.0f; }
+            else if (m_MixState == AudioMixState::KarnaAscension)    { targetBgmGain = 0.0f; targetKarnaGain = 0.85f; }
+            else if (m_MixState == AudioMixState::KarnaWrath)        { targetBgmGain = 0.0f; targetKarnaGain = 0.65f * duckFactor; }
+            else if (m_MixState == AudioMixState::ArjunaPashupata)   { targetBgmGain = 0.0f; targetArjunaGain = 0.85f * duckFactor; }
+            else if (m_MixState == AudioMixState::BothWrath)         { targetBgmGain = 0.52f * duckFactor; targetKarnaGain = 0.0f; targetArjunaGain = 0.0f; }
+            else if (m_MixState == AudioMixState::FinisherCutscene)  { targetBgmGain = 0.12f * duckFactor; }
 
             m_BgmGain    += (targetBgmGain    - m_BgmGain)    * (1.0f - std::exp(-5.0f * deltaTime));
             m_KarnaGain  += (targetKarnaGain  - m_KarnaGain)  * (1.0f - std::exp(-3.5f * deltaTime));
@@ -288,13 +285,21 @@ namespace Ashburn
 
         AudioMixState m_MixState = AudioMixState::NormalCombat;
         bool m_KarnaBgActive = false, m_ArjunaBgActive = false;
-        float m_BgmGain = 0.22f, m_KarnaGain = 0.0f, m_ArjunaGain = 0.0f, m_SfxDuckTimer = 0.0f;
+        float m_BgmGain = 0.45f, m_KarnaGain = 0.0f, m_ArjunaGain = 0.0f, m_SfxDuckTimer = 0.0f;
         float m_MusicVolume = 0.80f, m_SfxVolume = 1.00f;
         bool m_MusicMuted = false;
 
         std::unordered_map<SoundId, std::vector<float>> m_Clips;
         std::unordered_map<SoundId, bool> m_HasCustom;
         bool m_Initialized = false;
+
+        void ApplyMusicGainsNow()
+        {
+            float master = GetMusicVolume();
+            if (m_BgmStream)      SDL_SetAudioStreamGain(m_BgmStream,      m_BgmGain * master);
+            if (m_KarnaBgStream)  SDL_SetAudioStreamGain(m_KarnaBgStream,  m_KarnaGain * master);
+            if (m_ArjunaBgStream) SDL_SetAudioStreamGain(m_ArjunaBgStream, m_ArjunaGain * master);
+        }
 
         void PlayBuffer(const std::vector<float>& src, float volume)
         {
