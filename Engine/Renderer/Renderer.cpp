@@ -1,4 +1,4 @@
-#include "Renderer/Renderer.h"
+﻿#include "Renderer/Renderer.h"
 
 #include <glad/gl.h>
 #include <SDL3/SDL.h>
@@ -17,6 +17,14 @@ namespace Ashburn
     namespace
     {
         constexpr float kFixedTimestep = 1.0f / 60.0f;
+        int GetMobileTouchMask()
+        {
+#ifdef __EMSCRIPTEN__
+            return EM_ASM_INT({ return window.ASHBURN_TOUCH_MASK || 0; });
+#else
+            return 0;
+#endif
+        }
     }
 
     std::string GetPlayerUsername()
@@ -225,11 +233,11 @@ namespace Ashburn
     void Renderer::PollMenuInputs()
     {
         const bool* keys = SDL_GetKeyboardState(nullptr);
-        bool up      = keys[SDL_SCANCODE_UP] || keys[SDL_SCANCODE_W];
-        bool down    = keys[SDL_SCANCODE_DOWN] || keys[SDL_SCANCODE_S];
-        bool left    = keys[SDL_SCANCODE_LEFT] || keys[SDL_SCANCODE_A];
-        bool right   = keys[SDL_SCANCODE_RIGHT] || keys[SDL_SCANCODE_D];
-        bool confirm = keys[SDL_SCANCODE_RETURN] || keys[SDL_SCANCODE_SPACE];
+        bool up      = keys[SDL_SCANCODE_UP] || keys[SDL_SCANCODE_W] || (GetMobileTouchMask() & 4);
+        bool down    = keys[SDL_SCANCODE_DOWN] || keys[SDL_SCANCODE_S] || (GetMobileTouchMask() & 8);
+        bool left    = keys[SDL_SCANCODE_LEFT] || keys[SDL_SCANCODE_A] || (GetMobileTouchMask() & 1);
+        bool right   = keys[SDL_SCANCODE_RIGHT] || keys[SDL_SCANCODE_D] || (GetMobileTouchMask() & 2);
+        bool confirm = keys[SDL_SCANCODE_RETURN] || keys[SDL_SCANCODE_SPACE] || (GetMobileTouchMask() & 256);
         bool back    = keys[SDL_SCANCODE_ESCAPE] || keys[SDL_SCANCODE_BACKSPACE];
 
         bool pUp = up && !m_PrevMenuUp, pDown = down && !m_PrevMenuDown;
@@ -367,8 +375,8 @@ namespace Ashburn
         if (keys[SDL_SCANCODE_R]) { ResetMatch(); return; }
         if (m_IsPaused) return;
 
-        bool curJ = keys[SDL_SCANCODE_J], curK = keys[SDL_SCANCODE_K], curI = keys[SDL_SCANCODE_I], curU = keys[SDL_SCANCODE_U], curQ = keys[SDL_SCANCODE_Q];
-        bool curE = keys[SDL_SCANCODE_E], curSpace = keys[SDL_SCANCODE_SPACE], curUp = (keys[SDL_SCANCODE_UP] || keys[SDL_SCANCODE_W]);
+        int tm = GetMobileTouchMask(); bool curJ = keys[SDL_SCANCODE_J] || (tm & 16), curK = keys[SDL_SCANCODE_K] || (tm & 32), curI = keys[SDL_SCANCODE_I], curU = keys[SDL_SCANCODE_U] || (tm & 128), curQ = keys[SDL_SCANCODE_Q];
+        bool curE = keys[SDL_SCANCODE_E], curSpace = keys[SDL_SCANCODE_SPACE], curUp = (keys[SDL_SCANCODE_UP] || keys[SDL_SCANCODE_W] || (tm & 4));
 
         if (curJ && !m_PrevJ) m_PendingJ = true;
         if (curK && !m_PrevK) m_PendingK = true;
@@ -916,12 +924,12 @@ namespace Ashburn
 
         const bool* keys = SDL_GetKeyboardState(nullptr);
         float moveDir = 0.0f;
-        if (keys[SDL_SCANCODE_LEFT]  || keys[SDL_SCANCODE_A]) moveDir -= 1.0f;
-        if (keys[SDL_SCANCODE_RIGHT] || keys[SDL_SCANCODE_D]) moveDir += 1.0f;
-        bool holdingDown = (keys[SDL_SCANCODE_DOWN] || keys[SDL_SCANCODE_S]);
+        if (keys[SDL_SCANCODE_LEFT]  || keys[SDL_SCANCODE_A] || (GetMobileTouchMask() & 1)) moveDir -= 1.0f;
+        if (keys[SDL_SCANCODE_RIGHT] || keys[SDL_SCANCODE_D] || (GetMobileTouchMask() & 2)) moveDir += 1.0f;
+        bool holdingDown = (keys[SDL_SCANCODE_DOWN] || keys[SDL_SCANCODE_S] || (GetMobileTouchMask() & 8));
         bool holdingForward = (moveDir * static_cast<float>(player.GetFacing()) > 0.5f);
 
-        player.SetBlocking(keys[SDL_SCANCODE_L]);
+        player.SetBlocking(keys[SDL_SCANCODE_L] || (GetMobileTouchMask() & 64));
         player.SetCrouching(holdingDown);
         player.Move(moveDir, simDt);
 
