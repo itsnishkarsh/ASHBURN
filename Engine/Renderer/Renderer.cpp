@@ -17,6 +17,21 @@ namespace Ashburn
     namespace
     {
         constexpr float kFixedTimestep = 1.0f / 60.0f;
+        bool ConsumeMenuTap(float& outNX, float& outNY)
+        {
+#ifdef __EMSCRIPTEN__
+            int pending = EM_ASM_INT({ return window.ASHBURN_TAP_PENDING || 0; });
+            if (!pending) return false;
+            outNX = static_cast<float>(EM_ASM_DOUBLE({ return window.ASHBURN_TAP_X || 0.0; }));
+            outNY = static_cast<float>(EM_ASM_DOUBLE({ return window.ASHBURN_TAP_Y || 0.0; }));
+            EM_ASM({ window.ASHBURN_TAP_PENDING = 0; });
+            return true;
+#else
+            (void)outNX; (void)outNY;
+            return false;
+#endif
+        }
+
         int GetMobileTouchMask()
         {
 #ifdef __EMSCRIPTEN__
