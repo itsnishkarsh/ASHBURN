@@ -142,6 +142,9 @@ namespace Ashburn
         m_SimAccumulator = 0.0f;
         m_SimTimeSeconds = 0.0f;
         m_Initialized = true;
+#ifdef __EMSCRIPTEN__
+        OnResize(1280, 720);
+#endif
         return true;
     }
 
