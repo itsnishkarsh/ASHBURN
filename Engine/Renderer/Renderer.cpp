@@ -248,7 +248,52 @@ namespace Ashburn
         bool pConfirm = confirm && !m_PrevConfirm, pBack = back && !m_PrevBack;
 
         m_PrevMenuUp = up; m_PrevMenuDown = down; m_PrevMenuLeft = left; m_PrevMenuRight = right;
-        m_PrevConfirm = confirm; m_PrevBack = back;
+                m_PrevConfirm = confirm; m_PrevBack = back;
+
+        float tapNX = 0.0f, tapNY = 0.0f;
+        bool hasTap = ConsumeMenuTap(tapNX, tapNY);
+        float tapX = tapNX * static_cast<float>(m_ScreenWidth);
+        float tapY = tapNY * static_cast<float>(m_ScreenHeight);
+        if (hasTap)
+        {
+            float w = static_cast<float>(m_ScreenWidth), h = static_cast<float>(m_ScreenHeight), cx = w * 0.5f;
+            if (m_Screen == GameScreen::TitleMenu)
+            {
+                for (int i = 0; i < 4; ++i)
+                {
+                    float bw = 320.0f, bh = 42.0f, bx = cx - bw * 0.5f, by = h * 0.42f + i * 56.0f;
+                    if (tapX >= bx - 16.0f && tapX <= bx + bw + 16.0f && tapY >= by - 6.0f && tapY <= by + bh + 6.0f)
+                    { m_MenuCursor = i; pConfirm = true; break; }
+                }
+            }
+            else if (m_Screen == GameScreen::PreFightSetup)
+            {
+                for (int i = 0; i < 4; ++i)
+                {
+                    float bw = 420.0f, bh = 38.0f, bx = cx - bw * 0.5f, by = h * 0.54f + i * 50.0f;
+                    if (tapX >= bx - 16.0f && tapX <= bx + bw + 16.0f && tapY >= by - 6.0f && tapY <= by + bh + 6.0f)
+                    {
+                        m_SetupCursor = i;
+                        if (i == 3) pConfirm = true;
+                        else if (tapX < cx) pLeft = true;
+                        else pRight = true;
+                        break;
+                    }
+                }
+            }
+            else if (m_Screen == GameScreen::ControlsOverlay)
+            {
+                pBack = true;
+            }
+            else if (m_Screen == GameScreen::AudioSettings)
+            {
+                float by = h * 0.5f - 175.0f;
+                if (tapY >= by + 68.0f && tapY <= by + 124.0f)      { m_AudioCursor = 0; if (tapX < cx) pLeft = true; else pRight = true; }
+                else if (tapY >= by + 128.0f && tapY <= by + 184.0f) { m_AudioCursor = 1; if (tapX < cx) pLeft = true; else pRight = true; }
+                else if (tapY >= by + 194.0f && tapY <= by + 236.0f) { m_AudioCursor = 2; pConfirm = true; }
+                else if (tapY >= by + 244.0f && tapY <= by + 290.0f) { m_AudioCursor = 3; pConfirm = true; }
+            }
+        }
 
         if (m_Screen == GameScreen::TitleMenu)
         {
