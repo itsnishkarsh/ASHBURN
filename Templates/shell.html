@@ -39,7 +39,6 @@
         align-items: center;
         justify-content: center;
       }
-      /* Keep crisp 16:9 aspect ratio on all phones (no horizontal stretching) */
       #canvas {
         display: block;
         outline: none;
@@ -80,13 +79,44 @@
         z-index: 30;
       }
 
+      /* Portrait-mode Rotate Prompt (Mobile only) */
+      #rotate-overlay {
+        display: none;
+        position: fixed;
+        inset: 0;
+        z-index: 60;
+        background: #070504;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 24px;
+      }
+      #rotate-overlay h2 {
+        font-family: "Cinzel", serif;
+        color: #f6c959;
+        font-size: 22px;
+        margin: 12px 0 6px;
+      }
+      #rotate-overlay p {
+        color: #c7b89c;
+        font-size: 14px;
+        letter-spacing: 1px;
+        margin: 0;
+      }
+      @media (pointer: coarse) and (orientation: portrait) {
+        #rotate-overlay {
+          display: flex;
+        }
+      }
+
       /* First-Time Cinematic Username Modal */
       #name-modal {
         display: none;
         position: fixed;
         inset: 0;
-        z-index: 50;
-        background: rgba(5, 4, 4, 0.86);
+        z-index: 55;
+        background: rgba(5, 4, 4, 0.88);
         backdrop-filter: blur(6px);
         align-items: center;
         justify-content: center;
@@ -96,7 +126,7 @@
       }
       .name-card {
         width: min(90vw, 400px);
-        padding: 28px 24px;
+        padding: 26px 22px;
         text-align: center;
         background: linear-gradient(180deg, #16110d 0%, #0b0806 100%);
         border: 2px solid #c99a3e;
@@ -105,19 +135,19 @@
       .name-card h2 {
         margin: 0 0 6px;
         font-family: "Cinzel", serif;
-        font-size: 24px;
+        font-size: 22px;
         letter-spacing: 2px;
         color: #f6c959;
       }
       .name-card p {
-        margin: 0 0 18px;
+        margin: 0 0 16px;
         font-size: 13px;
         letter-spacing: 1px;
         color: #c7b89c;
       }
       #player-name-input {
         width: 100%;
-        padding: 12px 14px;
+        padding: 10px 12px;
         font-family: "Oswald", sans-serif;
         font-size: 18px;
         letter-spacing: 2px;
@@ -127,17 +157,17 @@
         background: #080605;
         border: 1px solid #8a6a2a;
         outline: none;
-        margin-bottom: 16px;
+        margin-bottom: 14px;
       }
       #player-name-input:focus {
         border-color: #f6c959;
       }
       #save-name-btn {
         width: 100%;
-        padding: 12px;
+        padding: 11px;
         font-family: "Cinzel", serif;
         font-weight: 900;
-        font-size: 16px;
+        font-size: 15px;
         letter-spacing: 2px;
         color: #120c05;
         cursor: pointer;
@@ -145,7 +175,7 @@
         border: none;
       }
 
-      /* Mobile Touch Overlay (Hidden on desktop & menus) */
+      /* Mobile Combat Controls */
       #touch-controls {
         display: none;
         position: fixed;
@@ -157,13 +187,75 @@
         display: block;
       }
 
+      /* Top-Center SF2 Pause Button */
+      #btn-pause {
+        position: fixed;
+        top: 10px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        background: radial-gradient(
+          circle,
+          rgba(105, 128, 130, 0.55) 0%,
+          rgba(45, 64, 70, 0.78) 100%
+        );
+        border: 2.5px solid rgba(230, 185, 90, 0.75);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        pointer-events: auto;
+        touch-action: none;
+        cursor: pointer;
+      }
+      #btn-pause svg {
+        width: 52%;
+        height: 52%;
+        fill: #f6c959;
+        pointer-events: none;
+      }
+
+      /* Mobile Pause / Match-Over Action Bar */
+      #mobile-action-bar {
+        display: none;
+        position: fixed;
+        bottom: 22px;
+        left: 50%;
+        transform: translateX(-50%);
+        gap: 14px;
+        z-index: 45;
+        pointer-events: auto;
+      }
+      #mobile-action-bar.open {
+        display: flex;
+      }
+      .mob-act-btn {
+        padding: 11px 22px;
+        font-family: "Cinzel", serif;
+        font-weight: 900;
+        font-size: 14px;
+        letter-spacing: 1.5px;
+        color: #f6c959;
+        background: rgba(12, 9, 7, 0.92);
+        border: 2px solid #c99a3e;
+        border-radius: 4px;
+        cursor: pointer;
+        touch-action: none;
+      }
+      .mob-act-btn.primary {
+        background: linear-gradient(180deg, #f8d264 0%, #c88e22 100%);
+        color: #120c05;
+        border-color: #f8d264;
+      }
+
       /* Shadow Fight 2 Left 8-Way Joystick */
       #joystick-zone {
         position: fixed;
-        left: 22px;
-        bottom: 18px;
-        width: 168px;
-        height: 168px;
+        left: 18px;
+        bottom: 14px;
+        width: 158px;
+        height: 158px;
         pointer-events: auto;
         touch-action: none;
         display: flex;
@@ -171,8 +263,8 @@
         justify-content: center;
       }
       #joystick-base {
-        width: 154px;
-        height: 154px;
+        width: 146px;
+        height: 146px;
         border-radius: 50%;
         background: radial-gradient(
           circle,
@@ -188,54 +280,54 @@
         width: 0;
         height: 0;
         pointer-events: none;
-        border-left: 6px solid transparent;
-        border-right: 6px solid transparent;
-        border-bottom: 10px solid rgba(15, 20, 22, 0.72);
+        border-left: 5px solid transparent;
+        border-right: 5px solid transparent;
+        border-bottom: 9px solid rgba(15, 20, 22, 0.72);
       }
       .a-n {
-        top: 10px;
+        top: 9px;
         left: 50%;
         transform: translateX(-50%);
       }
       .a-s {
-        bottom: 10px;
+        bottom: 9px;
         left: 50%;
         transform: translateX(-50%) rotate(180deg);
       }
       .a-w {
-        left: 10px;
+        left: 9px;
         top: 50%;
         transform: translateY(-50%) rotate(-90deg);
       }
       .a-e {
-        right: 10px;
+        right: 9px;
         top: 50%;
         transform: translateY(-50%) rotate(90deg);
       }
       .a-nw {
-        top: 26px;
-        left: 26px;
+        top: 24px;
+        left: 24px;
         transform: rotate(-45deg);
       }
       .a-ne {
-        top: 26px;
-        right: 26px;
+        top: 24px;
+        right: 24px;
         transform: rotate(45deg);
       }
       .a-sw {
-        bottom: 26px;
-        left: 26px;
+        bottom: 24px;
+        left: 24px;
         transform: rotate(-135deg);
       }
       .a-se {
-        bottom: 26px;
-        right: 26px;
+        bottom: 24px;
+        right: 24px;
         transform: rotate(135deg);
       }
 
       #joystick-knob {
-        width: 60px;
-        height: 60px;
+        width: 56px;
+        height: 56px;
         border-radius: 50%;
         background: radial-gradient(
           circle at 38% 35%,
@@ -255,10 +347,10 @@
       /* Shadow Fight 2 Right 4-Button Cluster */
       #action-cluster {
         position: fixed;
-        right: 18px;
-        bottom: 14px;
-        width: 210px;
-        height: 220px;
+        right: 14px;
+        bottom: 10px;
+        width: 204px;
+        height: 214px;
         pointer-events: none;
       }
       .sf-btn {
@@ -281,43 +373,43 @@
       .sf-btn svg {
         width: 54%;
         height: 54%;
-        fill: rgba(15, 22, 24, 0.85);
+        fill: rgba(15, 22, 24, 0.88);
         pointer-events: none;
       }
       .sf-btn.pressed {
         transform: scale(0.92);
         background: radial-gradient(
           circle,
-          rgba(245, 195, 95, 0.65) 0%,
-          rgba(155, 95, 25, 0.8) 100%
+          rgba(245, 195, 95, 0.68) 0%,
+          rgba(155, 95, 25, 0.82) 100%
         );
         border-color: #f6c959;
       }
 
       #btn-special {
-        width: 64px;
-        height: 64px;
-        right: 26px;
-        bottom: 144px;
-        border-color: rgba(240, 220, 165, 0.85);
+        width: 62px;
+        height: 62px;
+        right: 24px;
+        bottom: 140px;
+        border-color: rgba(240, 220, 165, 0.9);
       }
       #btn-block {
-        width: 66px;
-        height: 66px;
-        right: 108px;
-        bottom: 84px;
+        width: 64px;
+        height: 64px;
+        right: 104px;
+        bottom: 82px;
       }
       #btn-attack {
-        width: 68px;
-        height: 68px;
-        right: 12px;
-        bottom: 66px;
-      }
-      #btn-kick {
         width: 66px;
         height: 66px;
-        right: 86px;
-        bottom: 6px;
+        right: 10px;
+        bottom: 64px;
+      }
+      #btn-kick {
+        width: 64px;
+        height: 64px;
+        right: 82px;
+        bottom: 4px;
       }
     </style>
   </head>
@@ -329,6 +421,13 @@
       tabindex="-1"
     ></canvas>
     <button id="fs-btn" type="button" title="Fullscreen">⛶</button>
+
+    <!-- Portrait Warning -->
+    <div id="rotate-overlay">
+      <div style="font-size: 44px">📱↻</div>
+      <h2>ROTATE YOUR PHONE</h2>
+      <p>PLAY IN LANDSCAPE FOR FULL ARENA VIEW</p>
+    </div>
 
     <!-- First-Time Username Prompt -->
     <div id="name-modal">
@@ -346,8 +445,25 @@
       </div>
     </div>
 
+    <!-- Mobile Pause / Match-Over Buttons -->
+    <div id="mobile-action-bar">
+      <button id="mob-resume" class="mob-act-btn primary" type="button">
+        RESUME
+      </button>
+      <button id="mob-rematch" class="mob-act-btn primary" type="button">
+        REMATCH
+      </button>
+      <button id="mob-menu" class="mob-act-btn" type="button">MAIN MENU</button>
+    </div>
+
     <!-- Shadow Fight 2 Mobile Controls -->
     <div id="touch-controls">
+      <div id="btn-pause" title="Pause">
+        <svg viewBox="0 0 24 24">
+          <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" />
+        </svg>
+      </div>
+
       <div id="joystick-zone">
         <div id="joystick-base">
           <div class="joy-arrow a-n"></div>
@@ -363,11 +479,13 @@
       </div>
 
       <div id="action-cluster">
-        <div id="btn-special" class="sf-btn" data-bit="128">
+        <!-- Top: Special (Pashupatastra Q / Astral Dash I / Pickup Sword E) -->
+        <div id="btn-special" class="sf-btn" data-bit="4096">
           <svg viewBox="0 0 24 24">
             <path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z" />
           </svg>
         </div>
+        <!-- Mid-Left: Block / Parry (L) -->
         <div id="btn-block" class="sf-btn" data-bit="64">
           <svg viewBox="0 0 24 24">
             <path
@@ -375,6 +493,7 @@
             />
           </svg>
         </div>
+        <!-- Mid-Right: Strike / Sword (J) -->
         <div id="btn-attack" class="sf-btn" data-bit="16">
           <svg viewBox="0 0 24 24">
             <path
@@ -382,6 +501,7 @@
             />
           </svg>
         </div>
+        <!-- Bottom: Kick (K) -->
         <div id="btn-kick" class="sf-btn" data-bit="32">
           <svg viewBox="0 0 24 24">
             <path
@@ -396,15 +516,23 @@
       var statusElement = document.getElementById("status");
       var canvasElement = document.getElementById("canvas");
       var touchOverlay = document.getElementById("touch-controls");
+      var actionBar = document.getElementById("mobile-action-bar");
+      var mobResume = document.getElementById("mob-resume");
+      var mobRematch = document.getElementById("mob-rematch");
+      var mobMenu = document.getElementById("mob-menu");
 
-      // Direct bitmask read by C++: 1=L, 2=R, 4=U, 8=D, 16=J, 32=K, 64=L(Block), 128=U(Special), 256=Enter
+      // Bitmask: 1=L, 2=R, 4=U, 8=D(Crouch), 16=J, 32=K, 64=L(Block), 128=U, 256=Enter, 512=Pause, 1024=Rematch, 2048=MainMenu, 4096=Special(Q/I/E)
       window.ASHBURN_TOUCH_MASK = 0;
       function setBit(bit, down) {
         if (down) window.ASHBURN_TOUCH_MASK |= bit;
         else window.ASHBURN_TOUCH_MASK &= ~bit;
       }
+      function pulseBit(bit) {
+        setBit(bit, true);
+        setTimeout(() => setBit(bit, false), 110);
+      }
 
-      // Username Persistence (asks only once)
+      // Username Persistence
       var savedName = localStorage.getItem("maharathi_player_name");
       window.MAHARATHI_PLAYER_NAME = savedName || "WARRIOR";
       if (!savedName) {
@@ -434,10 +562,24 @@
         window.matchMedia("(pointer: coarse)").matches ||
         navigator.maxTouchPoints > 0;
       var inMatchHud = false;
-      window.setTouchHudVisible = function (show) {
-        inMatchHud = !!show;
+
+      window.setMobileOverlayState = function (inMatch, isPaused, isMatchOver) {
+        inMatchHud = !!inMatch;
         if (!isTouchDevice) return;
-        touchOverlay.classList.toggle("active", inMatchHud);
+        touchOverlay.classList.toggle(
+          "active",
+          inMatchHud && !isPaused && !isMatchOver,
+        );
+        var showBar = inMatchHud && (!!isPaused || !!isMatchOver);
+        actionBar.classList.toggle("open", showBar);
+        mobResume.style.display = isPaused ? "inline-block" : "none";
+        mobRematch.style.display =
+          isPaused || isMatchOver ? "inline-block" : "none";
+      };
+
+      // Backwards-compatible alias
+      window.setTouchHudVisible = function (show) {
+        window.setMobileOverlayState(show, 0, 0);
       };
 
       var Module = {
@@ -469,7 +611,41 @@
         },
       };
 
-      // Tap-to-navigate on Menus (only when NOT in active combat)
+      // Pause / Rematch / Main Menu buttons
+      document.getElementById("btn-pause").addEventListener(
+        "touchstart",
+        (e) => {
+          e.preventDefault();
+          pulseBit(512);
+        },
+        { passive: false },
+      );
+      mobResume.addEventListener(
+        "touchstart",
+        (e) => {
+          e.preventDefault();
+          pulseBit(512);
+        },
+        { passive: false },
+      );
+      mobRematch.addEventListener(
+        "touchstart",
+        (e) => {
+          e.preventDefault();
+          pulseBit(1024);
+        },
+        { passive: false },
+      );
+      mobMenu.addEventListener(
+        "touchstart",
+        (e) => {
+          e.preventDefault();
+          pulseBit(2048);
+        },
+        { passive: false },
+      );
+
+      // Tap-to-navigate on Menus
       canvasElement.addEventListener(
         "touchstart",
         (e) => {
@@ -477,16 +653,12 @@
           const rect = canvasElement.getBoundingClientRect();
           const nx = (e.changedTouches[0].clientX - rect.left) / rect.width;
           const ny = (e.changedTouches[0].clientY - rect.top) / rect.height;
-          let bit = 256; // Center tap = Enter/Select
-          if (nx < 0.25)
-            bit = 1; // Left side = Left
-          else if (nx > 0.75)
-            bit = 2; // Right side = Right
-          else if (ny < 0.35)
-            bit = 4; // Top = Up
-          else if (ny > 0.78) bit = 8; // Bottom = Down
-          setBit(bit, true);
-          setTimeout(() => setBit(bit, false), 90);
+          let bit = 256; // Center = Enter/Select
+          if (nx < 0.25) bit = 1;
+          else if (nx > 0.75) bit = 2;
+          else if (ny < 0.35) bit = 4;
+          else if (ny > 0.78) bit = 8;
+          pulseBit(bit);
         },
         { passive: true },
       );
@@ -495,7 +667,7 @@
       const joyBase = document.getElementById("joystick-base");
       const joyKnob = document.getElementById("joystick-knob");
       let joyTouchId = null;
-      const maxRadius = 46,
+      const maxRadius = 44,
         deadZone = 14;
 
       function updateJoystick(clientX, clientY) {
@@ -508,10 +680,13 @@
           dy = (dy / dist) * maxRadius;
         }
         joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
-        setBit(1, dx < -deadZone);
-        setBit(2, dx > deadZone);
-        setBit(4, dy < -deadZone);
-        setBit(8, dy > deadZone);
+
+        // Clean crouch cone: pushing clearly down crouches without sideways drift
+        const crouching = dy > 18 && Math.abs(dy) > Math.abs(dx) * 0.75;
+        setBit(8, crouching);
+        setBit(4, dy < -20 && !crouching);
+        setBit(1, !crouching && dx < -deadZone);
+        setBit(2, !crouching && dx > deadZone);
       }
 
       function resetJoystick() {

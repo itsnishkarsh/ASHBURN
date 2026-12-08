@@ -341,7 +341,7 @@ namespace Ashburn
 
         const bool* keys = SDL_GetKeyboardState(nullptr);
 
-        bool curPause = keys[SDL_SCANCODE_P] || keys[SDL_SCANCODE_ESCAPE];
+        bool curPause = keys[SDL_SCANCODE_P] || keys[SDL_SCANCODE_ESCAPE] || (GetMobileTouchMask() & 512);
         if (curPause && !m_PrevPauseKey)
         {
             m_IsPaused = !m_IsPaused;
@@ -364,7 +364,7 @@ namespace Ashburn
         m_PrevMuteKey = curMute; m_PrevMusDown = curMusDown; m_PrevMusUp = curMusUp; m_PrevSfxDown = curSfxDown; m_PrevSfxUp = curSfxUp;
         if (m_AudioToastTimer > 0.0f) m_AudioToastTimer = std::max(0.0f, m_AudioToastTimer - deltaTime);
 
-        if ((m_IsPaused || m_MatchOver) && keys[SDL_SCANCODE_BACKSPACE])
+        if ((m_IsPaused || m_MatchOver) && (keys[SDL_SCANCODE_BACKSPACE] || (GetMobileTouchMask() & 2048)))
         {
             m_IsPaused = false;
             m_Screen = GameScreen::TitleMenu;
@@ -372,11 +372,11 @@ namespace Ashburn
             return;
         }
 
-        if (keys[SDL_SCANCODE_R]) { ResetMatch(); return; }
+        if (keys[SDL_SCANCODE_R] || (GetMobileTouchMask() & 1024)) { ResetMatch(); return; }
         if (m_IsPaused) return;
 
-        int tm = GetMobileTouchMask(); bool curJ = keys[SDL_SCANCODE_J] || (tm & 16), curK = keys[SDL_SCANCODE_K] || (tm & 32), curI = keys[SDL_SCANCODE_I], curU = keys[SDL_SCANCODE_U] || (tm & 128), curQ = keys[SDL_SCANCODE_Q];
-        bool curE = keys[SDL_SCANCODE_E], curSpace = keys[SDL_SCANCODE_SPACE], curUp = (keys[SDL_SCANCODE_UP] || keys[SDL_SCANCODE_W] || (tm & 4));
+        int tm = GetMobileTouchMask(); bool curJ = keys[SDL_SCANCODE_J] || (tm & 16), curK = keys[SDL_SCANCODE_K] || (tm & 32), curI = keys[SDL_SCANCODE_I] || (tm & 4096), curU = keys[SDL_SCANCODE_U] || (tm & 128), curQ = keys[SDL_SCANCODE_Q] || (tm & 4096);
+        bool curE = keys[SDL_SCANCODE_E] || (tm & 4096), curSpace = keys[SDL_SCANCODE_SPACE], curUp = (keys[SDL_SCANCODE_UP] || keys[SDL_SCANCODE_W] || (tm & 4));
 
         if (curJ && !m_PrevJ) m_PendingJ = true;
         if (curK && !m_PrevK) m_PendingK = true;
@@ -931,7 +931,7 @@ namespace Ashburn
 
         player.SetBlocking(keys[SDL_SCANCODE_L] || (GetMobileTouchMask() & 64));
         player.SetCrouching(holdingDown);
-        player.Move(moveDir, simDt);
+        player.Move(holdingDown ? 0.0f : moveDir, simDt);
 
         if (m_PlayerIsArjuna && m_PendingQ && m_Arjuna.GetAstraEnergy() >= 100.0f)
         {
@@ -1238,13 +1238,13 @@ namespace Ashburn
             DrawJaggedGround(viewProj);
             DrawDuelHUD();
 #ifdef __EMSCRIPTEN__
-            EM_ASM({ if (window.setTouchHudVisible) window.setTouchHudVisible(1); });
+            EM_ASM({ if (window.setMobileOverlayState) window.setMobileOverlayState(1, , ); }, m_IsPaused ? 1 : 0, m_MatchOver ? 1 : 0);
 #endif
         }
         else
         {
 #ifdef __EMSCRIPTEN__
-            EM_ASM({ if (window.setTouchHudVisible) window.setTouchHudVisible(0); });
+            EM_ASM({ if (window.setMobileOverlayState) window.setMobileOverlayState(0, 0, 0); });
 #endif
             DrawJaggedGround(viewProj);
             DrawMenuUI();
