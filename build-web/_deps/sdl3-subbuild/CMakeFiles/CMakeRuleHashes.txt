@@ -1,0 +1,11 @@
+# Hashes of file build rules.
+71b8b772cace7ec24d78fe3a2cd655d3 CMakeFiles/sdl3-populate
+717391c3d1394e8e6c9f4402b85955c1 CMakeFiles/sdl3-populate-complete
+d2d824c82ed1ae51ebeb041139523e5f sdl3-populate-prefix/src/sdl3-populate-stamp/sdl3-populate-build
+daef958c7a625c9f33fbca5d03aee515 sdl3-populate-prefix/src/sdl3-populate-stamp/sdl3-populate-configure
+e4c6e65625307795355761281fba8c85 sdl3-populate-prefix/src/sdl3-populate-stamp/sdl3-populate-download
+4e702b7e58ac97a3db9a0fd7089a0b6c sdl3-populate-prefix/src/sdl3-populate-stamp/sdl3-populate-install
+a7017aa075134c41aab1073a070f1801 sdl3-populate-prefix/src/sdl3-populate-stamp/sdl3-populate-mkdir
+dff1eef1cbe54714fac49b2a66315a30 sdl3-populate-prefix/src/sdl3-populate-stamp/sdl3-populate-patch
+d7f37bfb51a6b71ef156690003c201b6 sdl3-populate-prefix/src/sdl3-populate-stamp/sdl3-populate-test
+6ce3d14bda300ae7ccce90d5d30318e3 sdl3-populate-prefix/src/sdl3-populate-stamp/sdl3-populate-update

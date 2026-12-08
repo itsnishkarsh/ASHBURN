@@ -37,6 +37,12 @@ namespace Ashburn
         bool Initialize()
         {
             if (m_Initialized) return true;
+
+#ifdef __EMSCRIPTEN__
+            // Larger buffer prevents WebAudio underruns/crackling on the browser main thread
+            SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES, "2048");
+#endif
+
             if (!SDL_InitSubSystem(SDL_INIT_AUDIO))
             {
                 std::cerr << "[Audio] SDL_InitSubSystem(AUDIO) failed: " << SDL_GetError() << "\n";
@@ -48,25 +54,37 @@ namespace Ashburn
             spec.channels = 1;
             spec.freq = kSampleRate;
 
-            for (auto& stream : m_Streams)
+            // Open ONE shared playback device instead of 19 separate devices
+            m_DeviceId = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec);
+            if (m_DeviceId == 0)
             {
-                stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
-                if (stream) SDL_ResumeAudioStreamDevice(stream);
+                std::cerr << "[Audio] SDL_OpenAudioDevice failed: " << SDL_GetError() << "\n";
+                return false;
             }
 
-            m_BgmStream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
-            if (m_BgmStream) { SDL_SetAudioStreamGain(m_BgmStream, m_BgmGain * m_MusicVolume); SDL_ResumeAudioStreamDevice(m_BgmStream); }
+            auto createBoundStream = [&](float initialGain) -> SDL_AudioStream* {
+                SDL_AudioStream* s = SDL_CreateAudioStream(&spec, &spec);
+                if (s)
+                {
+                    SDL_SetAudioStreamGain(s, initialGain);
+                    SDL_BindAudioStream(m_DeviceId, s);
+                }
+                return s;
+            };
 
-            m_KarnaBgStream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
-            if (m_KarnaBgStream) { SDL_SetAudioStreamGain(m_KarnaBgStream, 0.0f); SDL_ResumeAudioStreamDevice(m_KarnaBgStream); }
+            for (auto& stream : m_Streams)
+                stream = createBoundStream(1.0f);
 
-            m_ArjunaBgStream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
-            if (m_ArjunaBgStream) { SDL_SetAudioStreamGain(m_ArjunaBgStream, 0.0f); SDL_ResumeAudioStreamDevice(m_ArjunaBgStream); }
+            m_BgmStream      = createBoundStream(m_BgmGain * m_MusicVolume);
+            m_KarnaBgStream  = createBoundStream(0.0f);
+            m_ArjunaBgStream = createBoundStream(0.0f);
+
+            SDL_ResumeAudioDevice(m_DeviceId);
 
             GenerateProceduralSounds();
 
-            LoadWavOverride(SoundId::SwingLight,     "Assets/Audio/swing_light.wav");
-            LoadWavOverride(SoundId::SwingHeavy,     "Assets/Audio/swing_heavy.wav");
+            // SwingLight & SwingHeavy intentionally stay on the procedural air whoosh
+            // so sword_clash.wav only plays on actual blade contact.
             LoadWavOverride(SoundId::HitFlesh,       "Assets/Audio/hit_flesh.wav");
             LoadWavOverride(SoundId::HitHeavy,       "Assets/Audio/hit_heavy.wav");
             LoadWavOverride(SoundId::Punch,          "Assets/Audio/punch.wav");
@@ -114,10 +132,10 @@ namespace Ashburn
             ApplyMusicGainsNow();
         }
 
-        bool IsMusicMuted() const     { return m_MusicMuted; }
-        float GetMusicVolume() const  { return m_MusicMuted ? 0.0f : m_MusicVolume; }
+        bool IsMusicMuted() const       { return m_MusicMuted; }
+        float GetMusicVolume() const    { return m_MusicMuted ? 0.0f : m_MusicVolume; }
         float GetRawMusicVolume() const { return m_MusicVolume; }
-        float GetSfxVolume() const    { return m_SfxVolume; }
+        float GetSfxVolume() const      { return m_SfxVolume; }
         bool HasCustomSound(SoundId id) const { auto it = m_HasCustom.find(id); return it != m_HasCustom.end() && it->second; }
 
         void SetMixState(AudioMixState state) { m_MixState = state; }
@@ -134,7 +152,6 @@ namespace Ashburn
                 SDL_ClearAudioStream(m_BgmStream);
                 SDL_PutAudioStreamData(m_BgmStream, m_BgmBuffer.data(), static_cast<int>(m_BgmBuffer.size() * sizeof(float)));
                 SDL_SetAudioStreamGain(m_BgmStream, m_BgmGain * GetMusicVolume());
-                SDL_ResumeAudioStreamDevice(m_BgmStream);
             }
         }
 
@@ -144,17 +161,30 @@ namespace Ashburn
             m_KarnaBgActive = true;
             m_MixState = AudioMixState::KarnaAscension;
             m_BgmGain = 0.0f;
-            if (m_BgmStream) { SDL_SetAudioStreamGain(m_BgmStream, 0.0f); SDL_PauseAudioStreamDevice(m_BgmStream); }
+            if (m_BgmStream) { SDL_SetAudioStreamGain(m_BgmStream, 0.0f); }
+            
+            // Explicitly silence and clear Arjuna's theme so they never overlap
+            if (m_ArjunaBgStream)
+            {
+                SDL_SetAudioStreamGain(m_ArjunaBgStream, 0.0f);
+                SDL_ClearAudioStream(m_ArjunaBgStream);
+            }
+            m_ArjunaBgActive = false;
+
             SDL_ClearAudioStream(m_KarnaBgStream);
             SDL_PutAudioStreamData(m_KarnaBgStream, m_KarnaBgBuffer.data(), static_cast<int>(m_KarnaBgBuffer.size() * sizeof(float)));
             SDL_SetAudioStreamGain(m_KarnaBgStream, 0.85f * GetMusicVolume());
-            SDL_ResumeAudioStreamDevice(m_KarnaBgStream);
         }
 
         void StopKarnaTheme()
         {
             if (!m_Initialized) return;
             m_KarnaBgActive = false;
+            if (m_KarnaBgStream)
+            {
+                SDL_SetAudioStreamGain(m_KarnaBgStream, 0.0f);
+                SDL_ClearAudioStream(m_KarnaBgStream);
+            }
             if (m_MixState == AudioMixState::KarnaAscension || m_MixState == AudioMixState::KarnaWrath || m_MixState == AudioMixState::ResurrectionSilence)
                 m_MixState = m_ArjunaBgActive ? AudioMixState::ArjunaPashupata : AudioMixState::NormalCombat;
         }
@@ -163,13 +193,21 @@ namespace Ashburn
         {
             if (!m_Initialized) return;
             m_MixState = AudioMixState::ArjunaPashupata;
+            
+            // Explicitly silence and clear Karna's theme so they never overlap
+            if (m_KarnaBgStream)
+            {
+                SDL_SetAudioStreamGain(m_KarnaBgStream, 0.0f);
+                SDL_ClearAudioStream(m_KarnaBgStream);
+            }
+            m_KarnaBgActive = false;
+
             if (m_ArjunaBgStream && !m_ArjunaBgBuffer.empty())
             {
                 m_ArjunaBgActive = true;
                 SDL_ClearAudioStream(m_ArjunaBgStream);
                 SDL_PutAudioStreamData(m_ArjunaBgStream, m_ArjunaBgBuffer.data(), static_cast<int>(m_ArjunaBgBuffer.size() * sizeof(float)));
                 SDL_SetAudioStreamGain(m_ArjunaBgStream, 0.85f * GetMusicVolume());
-                SDL_ResumeAudioStreamDevice(m_ArjunaBgStream);
             }
             else
             {
@@ -181,20 +219,25 @@ namespace Ashburn
         {
             if (!m_Initialized) return;
             m_ArjunaBgActive = false;
+            if (m_ArjunaBgStream)
+            {
+                SDL_SetAudioStreamGain(m_ArjunaBgStream, 0.0f);
+                SDL_ClearAudioStream(m_ArjunaBgStream);
+            }
             if (m_MixState == AudioMixState::ArjunaPashupata || m_MixState == AudioMixState::BothWrath)
                 m_MixState = karnaWrathStillActive ? AudioMixState::KarnaWrath : AudioMixState::NormalCombat;
         }
 
         void UpdateMusic(float deltaTime, bool isPaused)
         {
-            if (!m_Initialized) return;
+            if (!m_Initialized || m_DeviceId == 0) return;
+
             if (isPaused)
             {
-                if (m_BgmStream)      SDL_PauseAudioStreamDevice(m_BgmStream);
-                if (m_KarnaBgStream)  SDL_PauseAudioStreamDevice(m_KarnaBgStream);
-                if (m_ArjunaBgStream) SDL_PauseAudioStreamDevice(m_ArjunaBgStream);
+                SDL_PauseAudioDevice(m_DeviceId);
                 return;
             }
+            SDL_ResumeAudioDevice(m_DeviceId);
 
             if (m_SfxDuckTimer > 0.0f) m_SfxDuckTimer = std::max(0.0f, m_SfxDuckTimer - deltaTime);
             float duckFactor = (m_SfxDuckTimer > 0.0f) ? 0.65f : 1.0f;
@@ -219,13 +262,8 @@ namespace Ashburn
             {
                 float finalBgm = m_BgmGain * musicMaster;
                 SDL_SetAudioStreamGain(m_BgmStream, finalBgm);
-                if (finalBgm <= 0.002f && targetBgmGain == 0.0f) SDL_PauseAudioStreamDevice(m_BgmStream);
-                else
-                {
-                    SDL_ResumeAudioStreamDevice(m_BgmStream);
-                    if (SDL_GetAudioStreamQueued(m_BgmStream) < static_cast<int>(kSampleRate * sizeof(float)))
-                        SDL_PutAudioStreamData(m_BgmStream, m_BgmBuffer.data(), static_cast<int>(m_BgmBuffer.size() * sizeof(float)));
-                }
+                if (finalBgm > 0.002f && SDL_GetAudioStreamQueued(m_BgmStream) < static_cast<int>(kSampleRate * sizeof(float)))
+                    SDL_PutAudioStreamData(m_BgmStream, m_BgmBuffer.data(), static_cast<int>(m_BgmBuffer.size() * sizeof(float)));
             }
 
             if (m_KarnaBgStream)
@@ -233,9 +271,7 @@ namespace Ashburn
                 float finalKarna = m_KarnaGain * musicMaster;
                 SDL_SetAudioStreamGain(m_KarnaBgStream, finalKarna);
                 if (m_KarnaBgActive && SDL_GetAudioStreamQueued(m_KarnaBgStream) <= 0) m_KarnaBgActive = false;
-                if (finalKarna > 0.005f) SDL_ResumeAudioStreamDevice(m_KarnaBgStream);
-                else if (!m_KarnaBgActive) SDL_ClearAudioStream(m_KarnaBgStream);
-                else SDL_PauseAudioStreamDevice(m_KarnaBgStream);
+                if (finalKarna <= 0.005f && !m_KarnaBgActive) SDL_ClearAudioStream(m_KarnaBgStream);
             }
 
             if (m_ArjunaBgStream)
@@ -243,9 +279,7 @@ namespace Ashburn
                 float finalArjuna = m_ArjunaGain * musicMaster;
                 SDL_SetAudioStreamGain(m_ArjunaBgStream, finalArjuna);
                 if (m_ArjunaBgActive && SDL_GetAudioStreamQueued(m_ArjunaBgStream) <= 0) m_ArjunaBgActive = false;
-                if (finalArjuna > 0.005f) SDL_ResumeAudioStreamDevice(m_ArjunaBgStream);
-                else if (!m_ArjunaBgActive) SDL_ClearAudioStream(m_ArjunaBgStream);
-                else SDL_PauseAudioStreamDevice(m_ArjunaBgStream);
+                if (finalArjuna <= 0.005f && !m_ArjunaBgActive) SDL_ClearAudioStream(m_ArjunaBgStream);
             }
         }
 
@@ -268,6 +302,7 @@ namespace Ashburn
             if (m_BgmStream)      { SDL_DestroyAudioStream(m_BgmStream);      m_BgmStream = nullptr; }
             if (m_KarnaBgStream)  { SDL_DestroyAudioStream(m_KarnaBgStream);  m_KarnaBgStream = nullptr; }
             if (m_ArjunaBgStream) { SDL_DestroyAudioStream(m_ArjunaBgStream); m_ArjunaBgStream = nullptr; }
+            if (m_DeviceId != 0)  { SDL_CloseAudioDevice(m_DeviceId);         m_DeviceId = 0; }
             m_Clips.clear(); m_HasCustom.clear();
             m_BgmBuffer.clear(); m_KarnaBgBuffer.clear(); m_ArjunaBgBuffer.clear();
             m_Initialized = false;
@@ -275,7 +310,13 @@ namespace Ashburn
 
     private:
         static constexpr int kSampleRate = 44100;
-        std::array<SDL_AudioStream*, 12> m_Streams{};
+#ifdef __EMSCRIPTEN__
+        static constexpr size_t kSfxPoolSize = 6;
+#else
+        static constexpr size_t kSfxPoolSize = 16;
+#endif
+        SDL_AudioDeviceID m_DeviceId = 0;
+        std::array<SDL_AudioStream*, kSfxPoolSize> m_Streams{};
         size_t m_NextStream = 0;
 
         SDL_AudioStream* m_BgmStream = nullptr;
@@ -303,9 +344,24 @@ namespace Ashburn
 
         void PlayBuffer(const std::vector<float>& src, float volume)
         {
-            SDL_AudioStream* stream = m_Streams[m_NextStream];
-            m_NextStream = (m_NextStream + 1) % m_Streams.size();
+            SDL_AudioStream* stream = nullptr;
+            for (size_t i = 0; i < m_Streams.size(); ++i)
+            {
+                size_t idx = (m_NextStream + i) % m_Streams.size();
+                if (m_Streams[idx] && SDL_GetAudioStreamQueued(m_Streams[idx]) == 0)
+                {
+                    stream = m_Streams[idx];
+                    m_NextStream = (idx + 1) % m_Streams.size();
+                    break;
+                }
+            }
+            if (!stream)
+            {
+                stream = m_Streams[m_NextStream];
+                m_NextStream = (m_NextStream + 1) % m_Streams.size();
+            }
             if (!stream) return;
+
             SDL_ClearAudioStream(stream);
             SDL_SetAudioStreamGain(stream, volume);
             SDL_PutAudioStreamData(stream, src.data(), static_cast<int>(src.size() * sizeof(float)));
@@ -350,11 +406,13 @@ namespace Ashburn
             uint32_t seed = 1337u;
             const float pi2 = 6.2831853f;
 
-            { int n = static_cast<int>(kSampleRate * 0.13f); std::vector<float> buf(n); float lp = 0.0f;
-              for (int i = 0; i < n; ++i) { float t = (float)i / n; lp += (0.06f + (1.0f - t) * 0.18f) * (RandNoise(seed) - lp); buf[i] = lp * std::sin(t * 3.14159f) * (1.0f - t * 0.5f) * 0.30f; }
+            // Crisp air whoosh for light swings (J / K / Backflip)
+            { int n = static_cast<int>(kSampleRate * 0.14f); std::vector<float> buf(n); float lp = 0.0f;
+              for (int i = 0; i < n; ++i) { float t = (float)i / n; lp += (0.05f + (1.0f - t) * 0.22f) * (RandNoise(seed) - lp); buf[i] = lp * std::sin(t * 3.14159f) * (1.0f - t * 0.4f) * 0.48f; }
               m_Clips[SoundId::SwingLight] = std::move(buf); }
-            { int n = static_cast<int>(kSampleRate * 0.21f); std::vector<float> buf(n); float lp = 0.0f;
-              for (int i = 0; i < n; ++i) { float t = (float)i / n; lp += (0.04f + (1.0f - t) * 0.14f) * (RandNoise(seed) - lp); buf[i] = lp * std::sin(t * 3.14159f) * 0.38f; }
+            // Deeper air whoosh for heavy swings
+            { int n = static_cast<int>(kSampleRate * 0.22f); std::vector<float> buf(n); float lp = 0.0f;
+              for (int i = 0; i < n; ++i) { float t = (float)i / n; lp += (0.03f + (1.0f - t) * 0.15f) * (RandNoise(seed) - lp); buf[i] = lp * std::sin(t * 3.14159f) * 0.55f; }
               m_Clips[SoundId::SwingHeavy] = std::move(buf); }
             { int n = static_cast<int>(kSampleRate * 0.14f); std::vector<float> buf(n);
               for (int i = 0; i < n; ++i) { float sec = (float)i / kSampleRate, t = (float)i / n; buf[i] = (std::sin(pi2 * (120.0f * std::exp(-t * 4.0f)) * sec) * 0.65f + RandNoise(seed) * std::exp(-t * 18.0f) * 0.45f) * std::exp(-t * 9.0f) * 0.72f; }

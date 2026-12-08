@@ -1,4 +1,5 @@
-#version 460 core
+#version 300 es
+precision highp float;
 
 in vec3 vColor;
 in vec3 vNormal;

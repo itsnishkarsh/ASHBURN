@@ -9,8 +9,14 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-set(SDL_SHARED ON CACHE BOOL "" FORCE)
-set(SDL_STATIC OFF CACHE BOOL "" FORCE)
+if(EMSCRIPTEN)
+    set(SDL_SHARED OFF CACHE BOOL "" FORCE)
+    set(SDL_STATIC ON CACHE BOOL "" FORCE)
+else()
+    set(SDL_SHARED ON CACHE BOOL "" FORCE)
+    set(SDL_STATIC OFF CACHE BOOL "" FORCE)
+endif()
+
 set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
 set(SDL_TESTS OFF CACHE BOOL "" FORCE)
 set(SDL_EXAMPLES OFF CACHE BOOL "" FORCE)
@@ -72,29 +78,45 @@ target_link_libraries(ASHBURN
     SDL3::SDL3
     glad
     glm::glm
-    opengl32
 )
 
-if(MSVC)
-    target_compile_options(ASHBURN PRIVATE /W4 /permissive-)
-endif()
+if(EMSCRIPTEN)
+    set_target_properties(ASHBURN PROPERTIES
+        OUTPUT_NAME "index"
+        SUFFIX ".html"
+    )
+    target_link_options(ASHBURN PRIVATE
+        "-sUSE_WEBGL2=1"
+        "-sFULL_ES3=1"
+        "-sALLOW_MEMORY_GROWTH=1"
+        "-sINITIAL_MEMORY=134217728"
+        "--preload-file" "${CMAKE_SOURCE_DIR}/Assets@/Assets"
+        "--shell-file" "${CMAKE_SOURCE_DIR}/Templates/shell.html"
+    )
+else()
+    target_link_libraries(ASHBURN PRIVATE opengl32)
 
-if(WIN32)
+    if(MSVC)
+        target_compile_options(ASHBURN PRIVATE /W4 /permissive-)
+    endif()
+
+    if(WIN32)
+        add_custom_command(
+            TARGET ASHBURN POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "$<TARGET_FILE:SDL3::SDL3>"
+                "$<TARGET_FILE_DIR:ASHBURN>"
+            VERBATIM
+        )
+    endif()
+
     add_custom_command(
         TARGET ASHBURN POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "$<TARGET_FILE:SDL3::SDL3>"
-            "$<TARGET_FILE_DIR:ASHBURN>"
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+            "${CMAKE_SOURCE_DIR}/Assets"
+            "$<TARGET_FILE_DIR:ASHBURN>/Assets"
         VERBATIM
     )
 endif()
-
-add_custom_command(
-    TARGET ASHBURN POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
-        "${CMAKE_SOURCE_DIR}/Assets"
-        "$<TARGET_FILE_DIR:ASHBURN>/Assets"
-    VERBATIM
-)
 
 message(STATUS "ASHBURN configuration complete!")

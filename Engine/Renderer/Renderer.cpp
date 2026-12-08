@@ -8,6 +8,9 @@
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
 
 namespace Ashburn
 {
@@ -15,6 +18,20 @@ namespace Ashburn
     {
         constexpr float kFixedTimestep = 1.0f / 60.0f;
     }
+
+    std::string GetPlayerUsername()
+        {
+#ifdef __EMSCRIPTEN__
+            char buf[32] = {};
+            EM_ASM({
+                var s = (window.MAHARATHI_PLAYER_NAME || "WARRIOR").toUpperCase().slice(0, 16);
+                for (var i = 0; i < s.length; i++) HEAPU8[$0 + i] = s.charCodeAt(i);
+                HEAPU8[$0 + s.length] = 0;
+            }, buf);
+            if (buf[0] != '\0') return std::string(buf);
+#endif
+            return "WARRIOR";
+        }
 
     void CharacterTextures::DestroyAll()
     {
@@ -408,7 +425,6 @@ namespace Ashburn
 
         float diffDelayMul = (m_AIDifficulty == 0) ? 1.45f : ((m_AIDifficulty == 2) ? 0.72f : 1.0f);
 
-        // If AI is Arjuna and reaches 100% Astra energy, unleash Pashupatastra!
         if (!m_PlayerIsArjuna && ai.GetAstraEnergy() >= 100.0f && m_PashupataPhase == PashupataPhase::None)
         {
             ai.ConsumeFullEnergy();
@@ -602,7 +618,7 @@ namespace Ashburn
         for (int i = 0; i < count; ++i)
         {
             float rx = (static_cast<float>(std::rand() % 200) / 100.0f - 1.0f) * 2.6f;
-            float ry = (static_cast<float>(std::rand() % 200) / 100.0f) * 1.6f + 0.35f;
+            float ry = (static_cast<float>(std::rand() % 100) / 100.0f) * 1.6f + 0.35f;
             float life = 0.22f + (static_cast<float>(std::rand() % 100) / 400.0f);
             m_Particles.push_back({ origin, glm::vec3(rx, ry, 0.0f), glm::vec3(0.24f, 0.16f, 0.09f), life, life, 0.075f });
         }
@@ -832,8 +848,8 @@ namespace Ashburn
             }
             else if (m_SuryaPhase == SuryaCinematicPhase::LightBeamAscension)
             {
-                m_Arjuna.Update(deltaTime, m_SimTimeSeconds, m_Opponent.GetPosition().x);
-                m_Opponent.Update(deltaTime, m_SimTimeSeconds, m_Arjuna.GetPosition().x);
+                m_Arjuna.Update(simDt, m_SimTimeSeconds, m_Opponent.GetPosition().x);
+                m_Opponent.Update(simDt, m_SimTimeSeconds, m_Arjuna.GetPosition().x);
 
                 glm::vec3 dustPos;
                 if (m_Opponent.ConsumeLandingDust(dustPos)) { SpawnDustPuff(dustPos, 18); m_Sound.Play(SoundId::FootstepDust, 0.80f); }
@@ -1213,15 +1229,22 @@ namespace Ashburn
             DrawPashupataLightning(viewProj);
             DrawJaggedGround(viewProj);
             DrawDuelHUD();
+#ifdef __EMSCRIPTEN__
+            EM_ASM({ if (window.setTouchHudVisible) window.setTouchHudVisible(1); });
+#endif
         }
         else
         {
+#ifdef __EMSCRIPTEN__
+            EM_ASM({ if (window.setTouchHudVisible) window.setTouchHudVisible(0); });
+#endif
             DrawJaggedGround(viewProj);
             DrawMenuUI();
         }
+    
     }
 
-    void Renderer::DrawMenuUI()
+    void Renderer::DrawMenuUI()     
     {
         float w = static_cast<float>(m_ScreenWidth), h = static_cast<float>(m_ScreenHeight), cx = w * 0.5f;
         glm::vec4 obsidian(0.04f, 0.03f, 0.03f, 0.92f), goldTrim(0.86f, 0.68f, 0.30f, 0.95f), goldText(0.98f, 0.90f, 0.66f, 1.0f);
@@ -1250,7 +1273,6 @@ namespace Ashburn
         {
             m_Hud.DrawText("CHOOSE YOUR WARRIOR", cx, h * 0.08f, 30.0f, wrathGold, true);
 
-            // Highlight selected warrior's portrait border
             float pSize = 176.0f, py = h * 0.19f;
             float leftPx = w * 0.22f - pSize * 0.5f, rightPx = w * 0.78f - pSize * 0.5f;
             m_Hud.DrawRect(leftPx - 5.0f,  py - 5.0f, pSize + 10.0f, pSize + 10.0f, m_PlayerIsArjuna ? energyCyan : goldTrim);
@@ -1363,7 +1385,8 @@ namespace Ashburn
             float p1Ghost = glm::clamp(m_ArjunaDisplayHealth / m_Arjuna.GetMaxHealth(), 0.0f, 1.0f);
             float p1Energy = glm::clamp(m_Arjuna.GetAstraEnergy() / 100.0f, 0.0f, 1.0f);
 
-            m_Hud.DrawText(m_PlayerIsArjuna ? "ARJUNA (P1)" : "ARJUNA (AI)", leftBarX + 12.0f, 26.0f, 18.0f, m_Arjuna.IsAstraWrathActive() ? energyCyan : goldText, false);
+            std::string pName = GetPlayerUsername();
+m_Hud.DrawText(m_PlayerIsArjuna ? pName : "ARJUNA", leftBarX + 12.0f, 26.0f, 18.0f, m_Arjuna.IsAstraWrathActive() ? energyCyan : goldText, false);
             m_Hud.DrawSlantedBar(leftBarX-4.0f,barY-3.0f,barW+8.0f,barH+6.0f,slant,slant,m_Arjuna.IsAstraWrathActive()?energyCyan:goldTrim);
             m_Hud.DrawSlantedBar(leftBarX-2.0f,barY-1.5f,barW+4.0f,barH+3.0f,slant,slant,obsidian);
             m_Hud.DrawSlantedBar(leftBarX,barY,barW,barH,slant,slant,trackDark);
@@ -1398,7 +1421,7 @@ namespace Ashburn
             float p2Ratio = glm::clamp(m_Opponent.GetHealth() / m_Opponent.GetMaxHealth(), 0.0f, 1.0f);
             float p2Ghost = glm::clamp(m_KarnaDisplayHealth / m_Opponent.GetMaxHealth(), 0.0f, 1.0f);
 
-            m_Hud.DrawText(!m_PlayerIsArjuna ? "KARNA (P1)" : "KARNA (AI)", rightBarX + barW - 146.0f, 26.0f, 18.0f, m_Opponent.IsWrathActive() ? wrathGold : goldText, false);
+            m_Hud.DrawText(!m_PlayerIsArjuna ? pName : "KARNA", rightBarX + barW - 146.0f, 26.0f, 18.0f, m_Opponent.IsWrathActive() ? wrathGold : goldText, false);
             m_Hud.DrawSlantedBar(rightBarX-4.0f,barY-3.0f,barW+8.0f,barH+6.0f,-slant,-slant,m_Opponent.IsWrathActive()?wrathGold:goldTrim);
             m_Hud.DrawSlantedBar(rightBarX-2.0f,barY-1.5f,barW+4.0f,barH+3.0f,-slant,-slant,obsidian);
             m_Hud.DrawSlantedBar(rightBarX,barY,barW,barH,-slant,-slant,trackDark);
@@ -1413,7 +1436,10 @@ namespace Ashburn
 
             m_Hud.DrawSlantedBar(rightBarX+(barW-subW)-14.0f,subY-1.0f,subW+2.0f,7.0f,-8.0f,-8.0f,obsidian);
             if (m_Opponent.IsWrathActive())
-                m_Hud.DrawText("SURVIVE " + std::to_string(static_cast<int>(std::ceil(m_Opponent.GetWrathTimer()))), rightBarX + 8.0f, subY + 12.0f, 14.0f, wrathGold, false);
+            {
+                std::string wrathLabel = m_PlayerIsArjuna ? "SURVIVE " : "SURYA WRATH ";
+                m_Hud.DrawText(wrathLabel + std::to_string(static_cast<int>(std::ceil(m_Opponent.GetWrathTimer()))), rightBarX + 8.0f, subY + 12.0f, 14.0f, wrathGold, false);
+            }
 
             for (int i = 0; i < m_RoundsToWin; ++i)
             {
@@ -1475,7 +1501,7 @@ namespace Ashburn
         {
             float by = h * 0.36f;
             m_Hud.DrawRect(0.0f,by-4.0f,w,2.0f,goldTrim); m_Hud.DrawRect(0.0f,by-2.0f,w,72.0f,glm::vec4(0.03f,0.02f,0.02f,0.72f)); m_Hud.DrawRect(0.0f,by+70.0f,w,2.0f,goldTrim);
-            m_Hud.DrawText("YOU WON!", centerX, by + 16.0f, 36.0f, goldText, true);
+            m_Hud.DrawText(m_PlayerIsArjuna ? "YOU WON!" : "DEFEATED...", centerX, by + 16.0f, 36.0f, goldText, true);
         }
         else if (m_SuryaPhase == SuryaCinematicPhase::TypingWarning)
         {
@@ -1526,20 +1552,37 @@ namespace Ashburn
         }
     }
 
-    void Renderer::EndFrame() {}
+    void Renderer::EndFrame()
+    {
+    }
 
     void Renderer::Shutdown()
     {
         if (!m_Initialized) return;
-        m_Hud.Shutdown(); m_SpriteRenderer.Shutdown(); m_Sound.Shutdown(); m_KurukshetraBg.Destroy();
-        m_ArjunaSprites.DestroyAll(); m_KarnaSprites.DestroyAll();
+        m_Hud.Shutdown(); 
+        m_SpriteRenderer.Shutdown(); 
+        m_Sound.Shutdown(); 
+        m_KurukshetraBg.Destroy();
+        m_ArjunaSprites.DestroyAll(); 
+        m_KarnaSprites.DestroyAll();
         if (m_SpriteQuadVBO != 0) glDeleteBuffers(1, &m_SpriteQuadVBO);
         if (m_SpriteQuadVAO != 0) glDeleteVertexArrays(1, &m_SpriteQuadVAO);
         m_SpriteQuadVBO = m_SpriteQuadVAO = 0;
-        m_ArjunaBladeMesh.Destroy(); m_KarnaBladeMesh.Destroy(); m_HeadProfileMesh.Destroy(); m_Torso2DMesh.Destroy();
-        m_Dhoti2DMesh.Destroy(); m_UpperArm2DMesh.Destroy(); m_Forearm2DMesh.Destroy(); m_Thigh2DMesh.Destroy();
-        m_Calf2DMesh.Destroy(); m_Foot2DMesh.Destroy(); m_JointCircleMesh.Destroy(); m_CubeMesh.Destroy();
-        m_LitShader.Destroy(); m_SilhouetteShader.Destroy(); m_SpriteSilShader.Destroy();
+        m_ArjunaBladeMesh.Destroy(); 
+        m_KarnaBladeMesh.Destroy(); 
+        m_HeadProfileMesh.Destroy(); 
+        m_Torso2DMesh.Destroy();
+        m_Dhoti2DMesh.Destroy(); 
+        m_UpperArm2DMesh.Destroy(); 
+        m_Forearm2DMesh.Destroy(); 
+        m_Thigh2DMesh.Destroy();
+        m_Calf2DMesh.Destroy(); 
+        m_Foot2DMesh.Destroy(); 
+        m_JointCircleMesh.Destroy(); 
+        m_CubeMesh.Destroy();
+        m_LitShader.Destroy(); 
+        m_SilhouetteShader.Destroy(); 
+        m_SpriteSilShader.Destroy();
         m_Initialized = false;
     }
-}
+} // <--- This closes namespace Ashburn at the very end of the file

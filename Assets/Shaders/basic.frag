@@ -1,4 +1,5 @@
-#version 460 core
+#version 300 es
+precision highp float;
 
 in vec3 vColor;
 in vec3 vNormal;
@@ -29,7 +30,7 @@ void main()
     // 3. Specular (crisp rim/edge highlights on shadow silhouettes)
     vec3 viewDir = normalize(uViewPos - vFragPos);
     vec3 reflectDir = reflect(-lightDir, norm);
-    float spec = pow(max(dot(viewDir, reflectDir), 0.0), 32);
+    float spec = pow(max(dot(viewDir, reflectDir), 0.0), 32.0);
     vec3 specular = 0.70 * spec * uLightColor;
 
     vec3 result = (ambient + diffuse + specular) * albedo;

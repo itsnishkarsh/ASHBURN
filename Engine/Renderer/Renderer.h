@@ -63,13 +63,13 @@ namespace Ashburn
         Renderer() = default;
         ~Renderer();
 
-        bool Initialize();
+       bool Initialize();
         void OnResize(int width, int height);
         void BeginFrame();
         void Update(float deltaTime);
         void Draw(const Camera& camera);
-        void EndFrame();
-        void Shutdown();
+        void EndFrame();     // <--- Add this back
+        void Shutdown();     // <--- Add this back
 
         void SetChapter(ArenaChapter chapter);
 

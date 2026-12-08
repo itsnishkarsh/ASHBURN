@@ -1,4 +1,5 @@
-#version 460 core
+#version 300 es
+precision highp float;
 
 in vec2 vTexCoord;
 out vec4 FragColor;
