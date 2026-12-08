@@ -705,6 +705,15 @@ namespace Ashburn
 
     void Renderer::BeginFrame()
     {
+#ifdef __EMSCRIPTEN__
+        m_ScreenWidth = 1280;
+        m_ScreenHeight = 720;
+        EM_ASM({
+            var c = document.getElementById('canvas');
+            if (c && (c.width !== 1280 || c.height !== 720)) { c.width = 1280; c.height = 720; }
+        });
+        glViewport(0, 0, 1280, 720);
+#endif
         glClearColor(0.92f, 0.68f, 0.32f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     }

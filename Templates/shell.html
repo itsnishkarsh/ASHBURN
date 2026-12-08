@@ -187,7 +187,6 @@
         display: block;
       }
 
-      /* Top-Center SF2 Pause Button */
       #btn-pause {
         position: fixed;
         top: 10px;
@@ -216,7 +215,6 @@
         pointer-events: none;
       }
 
-      /* Mobile Pause / Match-Over Action Bar */
       #mobile-action-bar {
         display: none;
         position: fixed;
@@ -249,7 +247,6 @@
         border-color: #f8d264;
       }
 
-      /* Shadow Fight 2 Left 8-Way Joystick */
       #joystick-zone {
         position: fixed;
         left: 18px;
@@ -344,7 +341,6 @@
         pointer-events: none;
       }
 
-      /* Shadow Fight 2 Right 4-Button Cluster */
       #action-cluster {
         position: fixed;
         right: 14px;
@@ -420,16 +416,14 @@
       oncontextmenu="event.preventDefault()"
       tabindex="-1"
     ></canvas>
-    <button id="fs-btn" type="button" title="Fullscreen">â›¶</button>
+    <button id="fs-btn" type="button" title="Fullscreen">⛶</button>
 
-    <!-- Portrait Warning -->
     <div id="rotate-overlay">
-      <div style="font-size: 44px">ðŸ“±â†»</div>
+      <div style="font-size: 44px">📱↻</div>
       <h2>ROTATE YOUR PHONE</h2>
       <p>PLAY IN LANDSCAPE FOR FULL ARENA VIEW</p>
     </div>
 
-    <!-- First-Time Username Prompt -->
     <div id="name-modal">
       <div class="name-card">
         <h2>ENTER THE ARENA</h2>
@@ -445,7 +439,6 @@
       </div>
     </div>
 
-    <!-- Mobile Pause / Match-Over Buttons -->
     <div id="mobile-action-bar">
       <button id="mob-resume" class="mob-act-btn primary" type="button">
         RESUME
@@ -456,7 +449,6 @@
       <button id="mob-menu" class="mob-act-btn" type="button">MAIN MENU</button>
     </div>
 
-    <!-- Shadow Fight 2 Mobile Controls -->
     <div id="touch-controls">
       <div id="btn-pause" title="Pause">
         <svg viewBox="0 0 24 24">
@@ -479,13 +471,11 @@
       </div>
 
       <div id="action-cluster">
-        <!-- Top: Special (Pashupatastra Q / Astral Dash I / Pickup Sword E) -->
         <div id="btn-special" class="sf-btn" data-bit="4096">
           <svg viewBox="0 0 24 24">
             <path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z" />
           </svg>
         </div>
-        <!-- Mid-Left: Block / Parry (L) -->
         <div id="btn-block" class="sf-btn" data-bit="64">
           <svg viewBox="0 0 24 24">
             <path
@@ -493,7 +483,6 @@
             />
           </svg>
         </div>
-        <!-- Mid-Right: Strike / Sword (J) -->
         <div id="btn-attack" class="sf-btn" data-bit="16">
           <svg viewBox="0 0 24 24">
             <path
@@ -501,7 +490,6 @@
             />
           </svg>
         </div>
-        <!-- Bottom: Kick (K) -->
         <div id="btn-kick" class="sf-btn" data-bit="32">
           <svg viewBox="0 0 24 24">
             <path
@@ -521,7 +509,6 @@
       var mobRematch = document.getElementById("mob-rematch");
       var mobMenu = document.getElementById("mob-menu");
 
-      // Bitmask: 1=L, 2=R, 4=U, 8=D(Crouch), 16=J, 32=K, 64=L(Block), 128=U, 256=Enter, 512=Pause, 1024=Rematch, 2048=MainMenu, 4096=Special(Q/I/E)
       window.ASHBURN_TOUCH_MASK = 0;
       function setBit(bit, down) {
         if (down) window.ASHBURN_TOUCH_MASK |= bit;
@@ -532,7 +519,6 @@
         setTimeout(() => setBit(bit, false), 110);
       }
 
-      // Username Persistence
       var savedName = localStorage.getItem("maharathi_player_name");
       window.MAHARATHI_PLAYER_NAME = savedName || "WARRIOR";
       if (!savedName) {
@@ -576,8 +562,6 @@
         mobRematch.style.display =
           isPaused || isMatchOver ? "inline-block" : "none";
       };
-
-      // Backwards-compatible alias
       window.setTouchHudVisible = function (show) {
         window.setMobileOverlayState(show, 0, 0);
       };
@@ -611,7 +595,6 @@
         },
       };
 
-      // Pause / Rematch / Main Menu buttons
       document.getElementById("btn-pause").addEventListener(
         "touchstart",
         (e) => {
@@ -645,23 +628,33 @@
         { passive: false },
       );
 
-      // Tap-to-navigate on Menus
+      // Direct (x, y) menu tap & mouse click coordinates (no ghost double-taps)
+      window.ASHBURN_TAP_PENDING = 0;
+      window.ASHBURN_TAP_X = 0;
+      window.ASHBURN_TAP_Y = 0;
+      function recordMenuTap(clientX, clientY) {
+        if (inMatchHud) return;
+        const rect = canvasElement.getBoundingClientRect();
+        window.ASHBURN_TAP_X = (clientX - rect.left) / rect.width;
+        window.ASHBURN_TAP_Y = (clientY - rect.top) / rect.height;
+        window.ASHBURN_TAP_PENDING = 1;
+      }
       canvasElement.addEventListener(
         "touchstart",
         (e) => {
-          if (inMatchHud || e.changedTouches.length === 0) return;
-          const rect = canvasElement.getBoundingClientRect();
-          const nx = (e.changedTouches[0].clientX - rect.left) / rect.width;
-          const ny = (e.changedTouches[0].clientY - rect.top) / rect.height;
-          let bit = 256; // Center = Enter/Select
-          if (nx < 0.25) bit = 1;
-          else if (nx > 0.75) bit = 2;
-          else if (ny < 0.35) bit = 4;
-          else if (ny > 0.78) bit = 8;
-          pulseBit(bit);
+          if (!inMatchHud && e.changedTouches.length > 0) {
+            e.preventDefault();
+            recordMenuTap(
+              e.changedTouches[0].clientX,
+              e.changedTouches[0].clientY,
+            );
+          }
         },
-        { passive: true },
+        { passive: false },
       );
+      canvasElement.addEventListener("mousedown", (e) => {
+        if (!isTouchDevice) recordMenuTap(e.clientX, e.clientY);
+      });
 
       const joyZone = document.getElementById("joystick-zone");
       const joyBase = document.getElementById("joystick-base");
@@ -681,7 +674,6 @@
         }
         joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
 
-        // Clean crouch cone: pushing clearly down crouches without sideways drift
         const crouching = dy > 18 && Math.abs(dy) > Math.abs(dx) * 0.75;
         setBit(8, crouching);
         setBit(4, dy < -20 && !crouching);
@@ -775,7 +767,6 @@
       if (isTouchDevice) {
         fsBtn.style.display = "flex";
         fsBtn.addEventListener("click", enterFullscreen);
-        window.addEventListener("touchstart", enterFullscreen, { once: true });
         document.addEventListener("fullscreenchange", () => {
           fsBtn.style.display = document.fullscreenElement ? "none" : "flex";
         });
