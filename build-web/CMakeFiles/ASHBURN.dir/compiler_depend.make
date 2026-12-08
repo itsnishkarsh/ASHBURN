@@ -2770,118 +2770,6 @@ CMakeFiles/ASHBURN.dir/Engine/Renderer/HudRenderer.cpp.o: C:/Users/Nishkarsh/One
   _deps/glm-src/glm/fwd.hpp \
   _deps/glm-src/glm/geometric.hpp \
   _deps/glm-src/glm/glm.hpp \
-  _deps/glm-src/glm/ext/scalar_constants.hpp \
-  _deps/glm-src/glm/geometric.hpp \
-  _deps/glm-src/glm/detail/setup.hpp \
-  _deps/glm-src/glm/ext/scalar_constants.hpp \
-  _deps/glm-src/glm/ext/scalar_constants.inl \
-  _deps/glm-src/glm/gtc/constants.hpp \
-  _deps/glm-src/glm/gtc/constants.inl \
-  _deps/glm-src/glm/matrix.hpp \
-  _deps/glm-src/glm/trigonometric.hpp \
-  _deps/glm-src/glm/ext/matrix_clip_space.hpp \
-  _deps/glm-src/glm/ext/matrix_clip_space.inl \
-  _deps/glm-src/glm/ext/matrix_projection.hpp \
-  _deps/glm-src/glm/ext/matrix_projection.inl \
-  _deps/glm-src/glm/ext/matrix_transform.hpp \
-  _deps/glm-src/glm/ext/matrix_transform.inl \
-  _deps/glm-src/glm/geometric.hpp \
-  _deps/glm-src/glm/common.hpp \
-  _deps/glm-src/glm/detail/qualifier.hpp \
-  _deps/glm-src/glm/detail/setup.hpp \
-  _deps/glm-src/glm/detail/type_mat3x3.hpp \
-  _deps/glm-src/glm/detail/type_mat4x4.hpp \
-  _deps/glm-src/glm/detail/type_vec3.hpp \
-  _deps/glm-src/glm/detail/type_vec4.hpp \
-  _deps/glm-src/glm/exponential.hpp \
-  _deps/glm-src/glm/common.hpp \
-  _deps/glm-src/glm/detail/type_mat3x3.hpp \
-  _deps/glm-src/glm/detail/type_mat4x4.hpp \
-  _deps/glm-src/glm/detail/type_vec3.hpp \
-  _deps/glm-src/glm/detail/type_vec4.hpp \
-  _deps/glm-src/glm/exponential.hpp \
-  _deps/glm-src/glm/vector_relational.hpp \
-  _deps/glm-src/glm/ext/quaternion_common.hpp \
-  _deps/glm-src/glm/ext/quaternion_geometric.hpp \
-  _deps/glm-src/glm/ext/quaternion_relational.hpp \
-  _deps/glm-src/glm/ext/quaternion_relational.inl \
-  _deps/glm-src/glm/ext/vector_relational.hpp \
-  _deps/glm-src/glm/gtc/constants.hpp \
-  _deps/glm-src/glm/gtc/matrix_transform.hpp \
-  _deps/glm-src/glm/trigonometric.hpp \
-  _deps/glm-src/glm/detail/qualifier.hpp \
-  _deps/glm-src/glm/detail/setup.hpp \
-  _deps/glm-src/glm/detail/type_float.hpp \
-  _deps/glm-src/glm/detail/type_quat.hpp \
-  _deps/glm-src/glm/detail/type_quat.inl \
-  _deps/glm-src/glm/detail/type_vec1.hpp \
-  _deps/glm-src/glm/exponential.hpp \
-  _deps/glm-src/glm/exponential.hpp \
-  _deps/glm-src/glm/ext/vector_relational.hpp \
-  _deps/glm-src/glm/geometric.hpp \
-  _deps/glm-src/glm/ext/quaternion_geometric.hpp \
-  _deps/glm-src/glm/ext/quaternion_geometric.inl \
-  _deps/glm-src/glm/ext/scalar_constants.hpp \
-  _deps/glm-src/glm/ext/scalar_int_sized.hpp \
-  _deps/glm-src/glm/ext/scalar_uint_sized.hpp \
-  _deps/glm-src/glm/ext/vector_int1.hpp \
-  _deps/glm-src/glm/ext/vector_uint1.hpp \
-  _deps/glm-src/glm/geometric.hpp \
-  _deps/glm-src/glm/trigonometric.hpp \
-  _deps/glm-src/glm/vector_relational.hpp \
-  _deps/glm-src/glm/ext/quaternion_common.hpp \
-  _deps/glm-src/glm/ext/quaternion_common.inl \
-  _deps/glm-src/glm/ext/quaternion_double.hpp \
-  _deps/glm-src/glm/ext/quaternion_double_precision.hpp \
-  _deps/glm-src/glm/ext/quaternion_float.hpp \
-  _deps/glm-src/glm/ext/quaternion_float_precision.hpp \
-  _deps/glm-src/glm/ext/quaternion_geometric.hpp \
-  _deps/glm-src/glm/ext/quaternion_relational.hpp \
-  _deps/glm-src/glm/ext/quaternion_transform.hpp \
-  _deps/glm-src/glm/ext/quaternion_transform.inl \
-  _deps/glm-src/glm/ext/quaternion_trigonometric.hpp \
-  _deps/glm-src/glm/ext/quaternion_trigonometric.inl \
-  _deps/glm-src/glm/ext/scalar_constants.hpp \
-  _deps/glm-src/glm/ext/vector_bool1.hpp \
-  _deps/glm-src/glm/ext/vector_bool1_precision.hpp \
-  _deps/glm-src/glm/ext/vector_double1.hpp \
-  _deps/glm-src/glm/ext/vector_double1_precision.hpp \
-  _deps/glm-src/glm/ext/vector_float1.hpp \
-  _deps/glm-src/glm/ext/vector_float1_precision.hpp \
-  _deps/glm-src/glm/ext/vector_int1.hpp \
-  _deps/glm-src/glm/ext/vector_int1_sized.hpp \
-  _deps/glm-src/glm/ext/vector_relational.hpp \
-  _deps/glm-src/glm/ext/vector_relational.inl \
-  _deps/glm-src/glm/ext/vector_uint1.hpp \
-  _deps/glm-src/glm/ext/vector_uint1_sized.hpp \
-  _deps/glm-src/glm/geometric.hpp \
-  _deps/glm-src/glm/gtc/constants.hpp \
-  _deps/glm-src/glm/gtc/matrix_transform.hpp \
-  _deps/glm-src/glm/trigonometric.hpp \
-  _deps/glm-src/glm/vector_relational.hpp \
-  _deps/glm-src/glm/gtc/epsilon.hpp \
-  _deps/glm-src/glm/gtc/epsilon.inl \
-  _deps/glm-src/glm/gtc/quaternion.hpp \
-  _deps/glm-src/glm/gtc/quaternion.inl \
-  _deps/glm-src/glm/gtc/vec1.hpp \
-  _deps/glm-src/glm/mat2x2.hpp \
-  _deps/glm-src/glm/mat2x3.hpp \
-  _deps/glm-src/glm/mat2x4.hpp \
-  _deps/glm-src/glm/mat3x2.hpp \
-  _deps/glm-src/glm/mat3x3.hpp \
-  _deps/glm-src/glm/mat3x4.hpp \
-  _deps/glm-src/glm/mat4x2.hpp \
-  _deps/glm-src/glm/mat4x3.hpp \
-  _deps/glm-src/glm/mat4x4.hpp \
-  _deps/glm-src/glm/matrix.hpp \
-  _deps/glm-src/glm/trigonometric.hpp \
-  _deps/glm-src/glm/vec2.hpp \
-  _deps/glm-src/glm/vec3.hpp \
-  _deps/glm-src/glm/vec4.hpp \
-  _deps/glm-src/glm/gtc/matrix_transform.hpp \
-  _deps/glm-src/glm/gtc/matrix_transform.inl \
-  _deps/glm-src/glm/gtc/type_ptr.hpp \
-  _deps/glm-src/glm/gtc/type_ptr.inl \
   _deps/glm-src/glm/integer.hpp \
   _deps/glm-src/glm/mat2x2.hpp \
   _deps/glm-src/glm/mat2x3.hpp \
@@ -2902,6 +2790,7 @@ CMakeFiles/ASHBURN.dir/Engine/Renderer/HudRenderer.cpp.o: C:/Users/Nishkarsh/One
   C:/Users/Nishkarsh/OneDrive/Desktop/Game\ Dev/ASHBURN/Engine/Renderer/HudRenderer.h \
   C:/Users/Nishkarsh/OneDrive/Desktop/Game\ Dev/ASHBURN/External/glad/include/KHR/khrplatform.h \
   C:/Users/Nishkarsh/OneDrive/Desktop/Game\ Dev/ASHBURN/External/glad/include/glad/gl.h \
+  C:/Users/Nishkarsh/OneDrive/Desktop/Game\ Dev/ASHBURN/External/stb/stb_truetype.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/alloca.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/assert.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/bits/alltypes.h \
@@ -2927,20 +2816,26 @@ CMakeFiles/ASHBURN.dir/Engine/Renderer/HudRenderer.cpp.o: C:/Users/Nishkarsh/One
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__algorithm/in_out_result.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__algorithm/iter_swap.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__algorithm/iterator_operations.h \
+  C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__algorithm/lexicographical_compare.h \
+  C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__algorithm/lexicographical_compare_three_way.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__algorithm/max.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__algorithm/max_element.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__algorithm/min.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__algorithm/min_element.h \
+  C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__algorithm/mismatch.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__algorithm/move.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__algorithm/move_backward.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__algorithm/ranges_iterator_concept.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__algorithm/remove.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__algorithm/remove_if.h \
+  C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__algorithm/replace.h \
+  C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__algorithm/replace_copy.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__algorithm/reverse.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__algorithm/rotate.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__algorithm/simd_utils.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__algorithm/specialized_algorithms.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__algorithm/swap_ranges.h \
+  C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__algorithm/three_way_comp_ref_type.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__algorithm/unwrap_iter.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__algorithm/unwrap_range.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__assert \
@@ -3015,13 +2910,16 @@ CMakeFiles/ASHBURN.dir/Engine/Renderer/HudRenderer.cpp.o: C:/Users/Nishkarsh/One
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__debug_utils/sanitizers.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__exception/exception.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__exception/operations.h \
+  C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__filesystem/path.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__format/enable_insertable.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__functional/binary_function.h \
+  C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__functional/compose.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__functional/hash.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__functional/identity.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__functional/invoke.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__functional/is_transparent.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__functional/operations.h \
+  C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__functional/perfect_forward.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__functional/unary_function.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__fwd/array.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__fwd/bit_reference.h \
@@ -3043,9 +2941,12 @@ CMakeFiles/ASHBURN.dir/Engine/Renderer/HudRenderer.cpp.o: C:/Users/Nishkarsh/One
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__fwd/subrange.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__fwd/tuple.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__fwd/variant.h \
+  C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__fwd/vector.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__ios/fpos.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__iterator/access.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__iterator/advance.h \
+  C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__iterator/aliasing_iterator.h \
+  C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__iterator/back_insert_iterator.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__iterator/bounded_iter.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__iterator/concepts.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__iterator/data.h \
@@ -3058,6 +2959,8 @@ CMakeFiles/ASHBURN.dir/Engine/Renderer/HudRenderer.cpp.o: C:/Users/Nishkarsh/One
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__iterator/iter_swap.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__iterator/iterator.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__iterator/iterator_traits.h \
+  C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__iterator/move_iterator.h \
+  C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__iterator/move_sentinel.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__iterator/next.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__iterator/ostreambuf_iterator.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__iterator/prev.h \
@@ -3072,9 +2975,11 @@ CMakeFiles/ASHBURN.dir/Engine/Renderer/HudRenderer.cpp.o: C:/Users/Nishkarsh/One
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__locale_dir/get_c_locale.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__locale_dir/locale_base_api.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__locale_dir/locale_base_api/bsd_locale_fallbacks.h \
+  C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__locale_dir/money.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__locale_dir/num.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__locale_dir/pad_and_output.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__locale_dir/scan_keyword.h \
+  C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__locale_dir/time.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__log_hardening_failure \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__math/abs.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__math/copysign.h \
@@ -3107,10 +3012,13 @@ CMakeFiles/ASHBURN.dir/Engine/Renderer/HudRenderer.cpp.o: C:/Users/Nishkarsh/One
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__memory/auto_ptr.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__memory/compressed_pair.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__memory/construct_at.h \
+  C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__memory/destroy.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__memory/noexcept_move_assign_container.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__memory/pointer_traits.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__memory/shared_count.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__memory/swap_allocator.h \
+  C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__memory/temp_value.h \
+  C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__memory/uninitialized_algorithms.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__memory/unique_ptr.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__memory/uses_allocator.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__memory/valid_range.h \
@@ -3124,13 +3032,21 @@ CMakeFiles/ASHBURN.dir/Engine/Renderer/HudRenderer.cpp.o: C:/Users/Nishkarsh/One
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__ostream/basic_ostream.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__ostream/put_character_sequence.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__ranges/access.h \
+  C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__ranges/all.h \
+  C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__ranges/as_rvalue_view.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__ranges/concepts.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__ranges/container_compatible_range.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__ranges/data.h \
+  C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__ranges/empty.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__ranges/enable_borrowed_range.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__ranges/enable_view.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__ranges/from_range.h \
+  C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__ranges/owning_view.h \
+  C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__ranges/range_adaptor.h \
+  C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__ranges/ref_view.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__ranges/size.h \
+  C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__ranges/view_interface.h \
+  C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__split_buffer \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__std_mbstate_t.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__string/char_traits.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__string/constexpr_c_functions.h \
@@ -3156,6 +3072,7 @@ CMakeFiles/ASHBURN.dir/Engine/Renderer/HudRenderer.cpp.o: C:/Users/Nishkarsh/One
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__type_traits/common_type.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__type_traits/conditional.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__type_traits/conjunction.h \
+  C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__type_traits/container_traits.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__type_traits/copy_cv.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__type_traits/copy_cvref.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__type_traits/datasizeof.h \
@@ -3273,6 +3190,14 @@ CMakeFiles/ASHBURN.dir/Engine/Renderer/HudRenderer.cpp.o: C:/Users/Nishkarsh/One
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__utility/scope_guard.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__utility/swap.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__utility/unreachable.h \
+  C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__vector/comparison.h \
+  C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__vector/container_traits.h \
+  C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__vector/erase.h \
+  C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__vector/layout.h \
+  C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__vector/pmr.h \
+  C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__vector/swap.h \
+  C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__vector/vector.h \
+  C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__vector/vector_bool.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__verbose_abort \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__verbose_trap \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/bitset \
@@ -3292,7 +3217,9 @@ CMakeFiles/ASHBURN.dir/Engine/Renderer/HudRenderer.cpp.o: C:/Users/Nishkarsh/One
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/cwchar \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/cwctype \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/errno.h \
+  C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/fstream \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/initializer_list \
+  C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/iomanip \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/ios \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/iosfwd \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/iostream \
@@ -3312,6 +3239,7 @@ CMakeFiles/ASHBURN.dir/Engine/Renderer/HudRenderer.cpp.o: C:/Users/Nishkarsh/One
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/tuple \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/type_traits \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/typeinfo \
+  C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/vector \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/version \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/wchar.h \
   C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/wctype.h \
@@ -9496,6 +9424,8 @@ C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__type
 
 C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__type_traits/is_generic_transparent_comparator.h:
 
+C:/Users/Nishkarsh/OneDrive/Desktop/Game\ Dev/ASHBURN/External/stb/stb_truetype.h:
+
 C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__type_traits/is_integral.h:
 
 C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__type_traits/is_literal_type.h:
@@ -9682,6 +9612,18 @@ _deps/glm-src/glm/ext/quaternion_float_precision.hpp:
 
 C:/Users/Nishkarsh/emsdk/upstream/lib/clang/24/include/stdbool.h:
 
+C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__locale_dir/money.h:
+
+C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__locale_dir/time.h:
+
+C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/iomanip:
+
+_deps/glm-src/glm/ext/quaternion_float.hpp:
+
+C:/Users/Nishkarsh/OneDrive/Desktop/Game\ Dev/ASHBURN/Engine/Renderer/Mesh.cpp:
+
+C:/Users/Nishkarsh/OneDrive/Desktop/Game\ Dev/ASHBURN/Engine/Renderer/Shader.cpp:
+
 _deps/glm-src/glm/ext/quaternion_relational.hpp:
 
 _deps/glm-src/glm/ext/vector_relational.hpp:
@@ -9689,10 +9631,6 @@ _deps/glm-src/glm/ext/vector_relational.hpp:
 _deps/glm-src/glm/detail/type_quat.hpp:
 
 _deps/glm-src/glm/ext/quaternion_double_precision.hpp:
-
-C:/Users/Nishkarsh/OneDrive/Desktop/Game\ Dev/ASHBURN/Engine/Renderer/Mesh.cpp:
-
-_deps/glm-src/glm/ext/quaternion_float.hpp:
 
 _deps/glm-src/glm/ext/quaternion_transform.inl:
 
@@ -9703,14 +9641,6 @@ _deps/glm-src/glm/ext/vector_float1_precision.hpp:
 _deps/glm-src/glm/ext/vector_uint1_sized.hpp:
 
 _deps/glm-src/glm/gtc/quaternion.inl:
-
-C:/Users/Nishkarsh/OneDrive/Desktop/Game\ Dev/ASHBURN/Engine/Renderer/Shader.cpp:
-
-C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__locale_dir/money.h:
-
-C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/__locale_dir/time.h:
-
-C:/Users/Nishkarsh/emsdk/upstream/emscripten/cache/sysroot/include/c++/v1/iomanip:
 
 C:/Users/Nishkarsh/OneDrive/Desktop/Game\ Dev/ASHBURN/Engine/Renderer/SpriteRenderer.cpp:
 
