@@ -257,6 +257,7 @@
         width: 54%;
         height: 54%;
         fill: rgba(15, 22, 24, 0.85);
+        pointer-events: none;
       }
       .sf-btn.pressed {
         transform: scale(0.92);
@@ -438,24 +439,43 @@
         },
       };
 
+      const KEY_MAP = {
+        ArrowLeft: { key: "ArrowLeft", keyCode: 37 },
+        ArrowUp: { key: "ArrowUp", keyCode: 38 },
+        ArrowRight: { key: "ArrowRight", keyCode: 39 },
+        ArrowDown: { key: "ArrowDown", keyCode: 40 },
+        KeyJ: { key: "j", keyCode: 74 },
+        KeyK: { key: "k", keyCode: 75 },
+        KeyL: { key: "l", keyCode: 76 },
+        KeyU: { key: "u", keyCode: 85 },
+      };
+
       const activeKeys = new Set();
       function setKey(code, isDown) {
+        const info = KEY_MAP[code];
+        if (!info) return;
         if (isDown && !activeKeys.has(code)) {
           activeKeys.add(code);
-          window.dispatchEvent(
+          canvasElement.dispatchEvent(
             new KeyboardEvent("keydown", {
               code: code,
-              key: code,
+              key: info.key,
+              keyCode: info.keyCode,
+              which: info.keyCode,
               bubbles: true,
+              cancelable: true,
             }),
           );
         } else if (!isDown && activeKeys.has(code)) {
           activeKeys.delete(code);
-          window.dispatchEvent(
+          canvasElement.dispatchEvent(
             new KeyboardEvent("keyup", {
               code: code,
-              key: code,
+              key: info.key,
+              keyCode: info.keyCode,
+              which: info.keyCode,
               bubbles: true,
+              cancelable: true,
             }),
           );
         }
