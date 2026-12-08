@@ -1,0 +1,9 @@
+﻿{
+  "name": "MAHARATHI - Kurukshetra Duel",
+  "short_name": "MAHARATHI",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#050505",
+  "theme_color": "#050505"
+}
