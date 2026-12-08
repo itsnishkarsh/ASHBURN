@@ -1,2 +1,0 @@
-C:\Users\Nishkarsh\emsdk\upstream\emscripten\emar.exe qc libglad.a CMakeFiles/glad.dir/External/glad/src/gl.c.o
-C:\Users\Nishkarsh\emsdk\upstream\emscripten\emranlib.exe libglad.a

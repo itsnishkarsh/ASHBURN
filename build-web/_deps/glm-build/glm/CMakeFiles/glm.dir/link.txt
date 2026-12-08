@@ -1,2 +1,0 @@
-C:\Users\Nishkarsh\emsdk\upstream\emscripten\emar.exe qc libglm.a CMakeFiles/glm.dir/detail/glm.cpp.o
-C:\Users\Nishkarsh\emsdk\upstream\emscripten\emranlib.exe libglm.a
