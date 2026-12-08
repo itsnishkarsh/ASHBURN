@@ -1241,7 +1241,7 @@ namespace Ashburn
             DrawJaggedGround(viewProj);
             DrawDuelHUD();
 #ifdef __EMSCRIPTEN__
-            EM_ASM({ if (window.setMobileOverlayState) window.setMobileOverlayState(1, , ); }, m_IsPaused ? 1 : 0, m_MatchOver ? 1 : 0);
+            EM_ASM({ if (window.setMobileOverlayState) window.setMobileOverlayState(1, $0, $1); }, m_IsPaused ? 1 : 0, m_MatchOver ? 1 : 0);
 #endif
         }
         else
