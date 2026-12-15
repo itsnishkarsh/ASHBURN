@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "Audio/SoundEngine.h"
 #include "Gameplay/Fighter.h"
@@ -18,6 +18,7 @@ namespace Ashburn
     enum class GameScreen
     {
         TitleMenu,
+        StoryCutscene,
         PreFightSetup,
         ControlsOverlay,
         AudioSettings,
@@ -91,12 +92,25 @@ namespace Ashburn
 
         Texture m_KurukshetraBg;
         bool m_HasKurukshetraBg = false;
+        Texture m_RangabhoomiBg;
+        bool m_HasRangabhoomiBg = false;
+        Texture m_StoryPanels[8];
+        bool m_HasStoryPanel[8]{};
+        Texture m_HastinapurAerialTex;
+        Texture m_ArjunChantTex;
+        bool m_HasHastinapurAerialTex = false;
+        bool m_HasArjunChantTex = false;
 
         Scene m_Scene;
         Fighter m_Arjuna, m_Opponent;
 
         GameScreen m_Screen = GameScreen::TitleMenu;
         int m_MenuCursor = 0;
+        bool m_IsStoryMode = false;
+        int m_StoryChapter = 1;
+        int m_StoryPanelIdx = 0;
+        float m_StoryTypeTimer = 0.0f;
+        float m_StoryPanelAnim = 0.0f;
         int m_SetupCursor = 0;
         int m_AudioCursor = 0;
         bool m_PlayerIsArjuna = true;
@@ -161,6 +175,9 @@ namespace Ashburn
         void LoadCharacterSprites(CharacterTextures& outTex, const std::string& folder);
         void PollInputs(float deltaTime);
         void PollMenuInputs();
+        void StartStoryChapter(int chapter);
+        void AdvanceStoryPanel(bool forceAdvance = false);
+        void DrawStoryCutsceneUI();
         void ResetMatch();
         void StartRound();
         void StartMatchFinisher(bool arjunaWon);

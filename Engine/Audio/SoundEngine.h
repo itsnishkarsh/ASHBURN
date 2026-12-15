@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include <SDL3/SDL.h>
 #include <algorithm>
@@ -78,6 +78,8 @@ namespace Ashburn
             m_BgmStream      = createBoundStream(m_BgmGain * m_MusicVolume);
             m_KarnaBgStream  = createBoundStream(0.0f);
             m_ArjunaBgStream = createBoundStream(0.0f);
+            m_VoiceStream    = createBoundStream(1.0f);
+            m_CrowdStream    = createBoundStream(0.0f);
 
             SDL_ResumeAudioDevice(m_DeviceId);
 
@@ -133,12 +135,81 @@ namespace Ashburn
         }
 
         bool IsMusicMuted() const       { return m_MusicMuted; }
-        float GetMusicVolume() const    { return m_MusicMuted ? 0.0f : m_MusicVolume; }
+        float GetMusicVolume() const    { return (m_MusicMuted || m_StoryMuteBgm) ? 0.0f : m_MusicVolume; }
         float GetRawMusicVolume() const { return m_MusicVolume; }
         float GetSfxVolume() const      { return m_SfxVolume; }
         bool HasCustomSound(SoundId id) const { auto it = m_HasCustom.find(id); return it != m_HasCustom.end() && it->second; }
 
         void SetMixState(AudioMixState state) { m_MixState = state; }
+
+        void PlayVoiceFile(const std::string& path)
+        {
+            if (!m_Initialized || !m_VoiceStream) return;
+            StopVoice();
+            std::vector<float> samples;
+            if (LoadWavFile(path, samples) && !samples.empty())
+            {
+                m_SfxDuckTimer = static_cast<float>(samples.size()) / static_cast<float>(kSampleRate);
+                SDL_SetAudioStreamGain(m_VoiceStream, 2.20f * m_SfxVolume);
+                SDL_PutAudioStreamData(m_VoiceStream, samples.data(), static_cast<int>(samples.size() * sizeof(float)));
+            }
+        }
+
+        bool IsVoicePlaying() const { return m_Initialized && m_VoiceStream != nullptr && SDL_GetAudioStreamQueued(m_VoiceStream) > 0; }
+
+        void StopVoice()
+        {
+            if (m_VoiceStream) SDL_ClearAudioStream(m_VoiceStream);
+            m_SfxDuckTimer = 0.0f;
+        }
+
+        void SetStoryMuteBgm(bool mute) { m_StoryMuteBgm = mute; if (mute) { if (m_BgmStream) { SDL_SetAudioStreamGain(m_BgmStream, 0.0f); SDL_ClearAudioStream(m_BgmStream); } if (m_KarnaBgStream) { SDL_SetAudioStreamGain(m_KarnaBgStream, 0.0f); SDL_ClearAudioStream(m_KarnaBgStream); } if (m_ArjunaBgStream) { SDL_SetAudioStreamGain(m_ArjunaBgStream, 0.0f); SDL_ClearAudioStream(m_ArjunaBgStream); } } }
+
+        void AppendCrowdLoopChunk()
+        {
+            if (!m_Initialized || !m_CrowdStream || m_CrowdBuffer.empty()) return;
+            // Smooth ~40ms end-to-start crossfade so looping 35s crowd audio has no audible break
+            const size_t xfade = std::min<size_t>(static_cast<size_t>(kSampleRate * 0.04f), m_CrowdBuffer.size() / 8);
+            std::vector<float> chunk = m_CrowdBuffer;
+            for (size_t i = 0; i < xfade; ++i)
+            {
+                float t = static_cast<float>(i) / static_cast<float>(xfade);
+                size_t endIdx = chunk.size() - xfade + i;
+                chunk[endIdx] = chunk[endIdx] * (1.0f - t) + m_CrowdBuffer[i] * t;
+            }
+            SDL_PutAudioStreamData(m_CrowdStream, chunk.data(), static_cast<int>(chunk.size() * sizeof(float)));
+        }
+
+        void StartStoryCrowd(const std::string& path, float initialGain = 0.05f)
+        {
+            if (!m_Initialized || !m_CrowdStream) return;
+            StopStoryCrowd();
+            if (LoadWavFile(path, m_CrowdBuffer) && !m_CrowdBuffer.empty())
+            {
+                m_CurrentCrowdGain = initialGain;
+                SDL_SetAudioStreamGain(m_CrowdStream, m_CurrentCrowdGain * m_SfxVolume);
+                AppendCrowdLoopChunk();
+                AppendCrowdLoopChunk();
+            }
+        }
+
+        void SetStoryCrowdGain(float targetGain)
+        {
+            if (!m_Initialized || !m_CrowdStream) return;
+            if (!m_CrowdBuffer.empty() && SDL_GetAudioStreamQueued(m_CrowdStream) < static_cast<int>(kSampleRate * sizeof(float) * 4))
+            {
+                AppendCrowdLoopChunk();
+            }
+            m_CurrentCrowdGain += (targetGain - m_CurrentCrowdGain) * 0.08f;
+            SDL_SetAudioStreamGain(m_CrowdStream, m_CurrentCrowdGain * m_SfxVolume);
+        }
+
+        void StopStoryCrowd()
+        {
+            if (m_CrowdStream) SDL_ClearAudioStream(m_CrowdStream);
+            m_CrowdBuffer.clear();
+            m_CurrentCrowdGain = 0.0f;
+        }
 
         void RestartBgm()
         {
@@ -151,7 +222,7 @@ namespace Ashburn
             {
                 SDL_ClearAudioStream(m_BgmStream);
                 SDL_PutAudioStreamData(m_BgmStream, m_BgmBuffer.data(), static_cast<int>(m_BgmBuffer.size() * sizeof(float)));
-                SDL_SetAudioStreamGain(m_BgmStream, m_BgmGain * GetMusicVolume());
+                SDL_SetAudioStreamGain(m_BgmStream, m_StoryMuteBgm ? 0.0f : (m_BgmGain * GetMusicVolume()));
             }
         }
 
@@ -161,19 +232,19 @@ namespace Ashburn
             m_KarnaBgActive = true;
             m_MixState = AudioMixState::KarnaAscension;
             m_BgmGain = 0.0f;
-            if (m_BgmStream) { SDL_SetAudioStreamGain(m_BgmStream, 0.0f); }
+            if (m_BgmStream) { SDL_SetAudioStreamGain(m_BgmStream, m_StoryMuteBgm ? 0.0f : (0.0f)); }
             
             // Explicitly silence and clear Arjuna's theme so they never overlap
             if (m_ArjunaBgStream)
             {
-                SDL_SetAudioStreamGain(m_ArjunaBgStream, 0.0f);
+                SDL_SetAudioStreamGain(m_ArjunaBgStream, m_StoryMuteBgm ? 0.0f : (0.0f));
                 SDL_ClearAudioStream(m_ArjunaBgStream);
             }
             m_ArjunaBgActive = false;
 
             SDL_ClearAudioStream(m_KarnaBgStream);
             SDL_PutAudioStreamData(m_KarnaBgStream, m_KarnaBgBuffer.data(), static_cast<int>(m_KarnaBgBuffer.size() * sizeof(float)));
-            SDL_SetAudioStreamGain(m_KarnaBgStream, 0.85f * GetMusicVolume());
+            SDL_SetAudioStreamGain(m_KarnaBgStream, m_StoryMuteBgm ? 0.0f : (0.85f * GetMusicVolume()));
         }
 
         void StopKarnaTheme()
@@ -182,7 +253,7 @@ namespace Ashburn
             m_KarnaBgActive = false;
             if (m_KarnaBgStream)
             {
-                SDL_SetAudioStreamGain(m_KarnaBgStream, 0.0f);
+                SDL_SetAudioStreamGain(m_KarnaBgStream, m_StoryMuteBgm ? 0.0f : (0.0f));
                 SDL_ClearAudioStream(m_KarnaBgStream);
             }
             if (m_MixState == AudioMixState::KarnaAscension || m_MixState == AudioMixState::KarnaWrath || m_MixState == AudioMixState::ResurrectionSilence)
@@ -197,7 +268,7 @@ namespace Ashburn
             // Explicitly silence and clear Karna's theme so they never overlap
             if (m_KarnaBgStream)
             {
-                SDL_SetAudioStreamGain(m_KarnaBgStream, 0.0f);
+                SDL_SetAudioStreamGain(m_KarnaBgStream, m_StoryMuteBgm ? 0.0f : (0.0f));
                 SDL_ClearAudioStream(m_KarnaBgStream);
             }
             m_KarnaBgActive = false;
@@ -207,7 +278,7 @@ namespace Ashburn
                 m_ArjunaBgActive = true;
                 SDL_ClearAudioStream(m_ArjunaBgStream);
                 SDL_PutAudioStreamData(m_ArjunaBgStream, m_ArjunaBgBuffer.data(), static_cast<int>(m_ArjunaBgBuffer.size() * sizeof(float)));
-                SDL_SetAudioStreamGain(m_ArjunaBgStream, 0.85f * GetMusicVolume());
+                SDL_SetAudioStreamGain(m_ArjunaBgStream, m_StoryMuteBgm ? 0.0f : (0.85f * GetMusicVolume()));
             }
             else
             {
@@ -221,7 +292,7 @@ namespace Ashburn
             m_ArjunaBgActive = false;
             if (m_ArjunaBgStream)
             {
-                SDL_SetAudioStreamGain(m_ArjunaBgStream, 0.0f);
+                SDL_SetAudioStreamGain(m_ArjunaBgStream, m_StoryMuteBgm ? 0.0f : (0.0f));
                 SDL_ClearAudioStream(m_ArjunaBgStream);
             }
             if (m_MixState == AudioMixState::ArjunaPashupata || m_MixState == AudioMixState::BothWrath)
@@ -231,6 +302,7 @@ namespace Ashburn
         void UpdateMusic(float deltaTime, bool isPaused)
         {
             if (!m_Initialized || m_DeviceId == 0) return;
+            if (m_StoryMuteBgm) { if (m_BgmStream) { SDL_SetAudioStreamGain(m_BgmStream, 0.0f); SDL_ClearAudioStream(m_BgmStream); } if (m_KarnaBgStream) { SDL_SetAudioStreamGain(m_KarnaBgStream, 0.0f); SDL_ClearAudioStream(m_KarnaBgStream); } if (m_ArjunaBgStream) { SDL_SetAudioStreamGain(m_ArjunaBgStream, 0.0f); SDL_ClearAudioStream(m_ArjunaBgStream); } return; }
 
             if (isPaused)
             {
@@ -261,7 +333,7 @@ namespace Ashburn
             if (m_BgmStream && !m_BgmBuffer.empty())
             {
                 float finalBgm = m_BgmGain * musicMaster;
-                SDL_SetAudioStreamGain(m_BgmStream, finalBgm);
+                SDL_SetAudioStreamGain(m_BgmStream, m_StoryMuteBgm ? 0.0f : (finalBgm));
                 if (finalBgm > 0.002f && SDL_GetAudioStreamQueued(m_BgmStream) < static_cast<int>(kSampleRate * sizeof(float)))
                     SDL_PutAudioStreamData(m_BgmStream, m_BgmBuffer.data(), static_cast<int>(m_BgmBuffer.size() * sizeof(float)));
             }
@@ -269,7 +341,7 @@ namespace Ashburn
             if (m_KarnaBgStream)
             {
                 float finalKarna = m_KarnaGain * musicMaster;
-                SDL_SetAudioStreamGain(m_KarnaBgStream, finalKarna);
+                SDL_SetAudioStreamGain(m_KarnaBgStream, m_StoryMuteBgm ? 0.0f : (finalKarna));
                 if (m_KarnaBgActive && SDL_GetAudioStreamQueued(m_KarnaBgStream) <= 0) m_KarnaBgActive = false;
                 if (finalKarna <= 0.005f && !m_KarnaBgActive) SDL_ClearAudioStream(m_KarnaBgStream);
             }
@@ -277,7 +349,7 @@ namespace Ashburn
             if (m_ArjunaBgStream)
             {
                 float finalArjuna = m_ArjunaGain * musicMaster;
-                SDL_SetAudioStreamGain(m_ArjunaBgStream, finalArjuna);
+                SDL_SetAudioStreamGain(m_ArjunaBgStream, m_StoryMuteBgm ? 0.0f : (finalArjuna));
                 if (m_ArjunaBgActive && SDL_GetAudioStreamQueued(m_ArjunaBgStream) <= 0) m_ArjunaBgActive = false;
                 if (finalArjuna <= 0.005f && !m_ArjunaBgActive) SDL_ClearAudioStream(m_ArjunaBgStream);
             }
@@ -302,9 +374,11 @@ namespace Ashburn
             if (m_BgmStream)      { SDL_DestroyAudioStream(m_BgmStream);      m_BgmStream = nullptr; }
             if (m_KarnaBgStream)  { SDL_DestroyAudioStream(m_KarnaBgStream);  m_KarnaBgStream = nullptr; }
             if (m_ArjunaBgStream) { SDL_DestroyAudioStream(m_ArjunaBgStream); m_ArjunaBgStream = nullptr; }
+            if (m_VoiceStream)    { SDL_DestroyAudioStream(m_VoiceStream);    m_VoiceStream = nullptr; }
+            if (m_CrowdStream)    { SDL_DestroyAudioStream(m_CrowdStream);    m_CrowdStream = nullptr; }
             if (m_DeviceId != 0)  { SDL_CloseAudioDevice(m_DeviceId);         m_DeviceId = 0; }
             m_Clips.clear(); m_HasCustom.clear();
-            m_BgmBuffer.clear(); m_KarnaBgBuffer.clear(); m_ArjunaBgBuffer.clear();
+            m_BgmBuffer.clear(); m_KarnaBgBuffer.clear(); m_ArjunaBgBuffer.clear(); m_CrowdBuffer.clear();
             m_Initialized = false;
         }
 
@@ -322,7 +396,11 @@ namespace Ashburn
         SDL_AudioStream* m_BgmStream = nullptr;
         SDL_AudioStream* m_KarnaBgStream = nullptr;
         SDL_AudioStream* m_ArjunaBgStream = nullptr;
-        std::vector<float> m_BgmBuffer, m_KarnaBgBuffer, m_ArjunaBgBuffer;
+        SDL_AudioStream* m_VoiceStream = nullptr;
+        SDL_AudioStream* m_CrowdStream = nullptr;
+        bool m_StoryMuteBgm = false;
+        float m_CurrentCrowdGain = 0.0f;
+        std::vector<float> m_BgmBuffer, m_KarnaBgBuffer, m_ArjunaBgBuffer, m_CrowdBuffer;
 
         AudioMixState m_MixState = AudioMixState::NormalCombat;
         bool m_KarnaBgActive = false, m_ArjunaBgActive = false;
@@ -337,9 +415,9 @@ namespace Ashburn
         void ApplyMusicGainsNow()
         {
             float master = GetMusicVolume();
-            if (m_BgmStream)      SDL_SetAudioStreamGain(m_BgmStream,      m_BgmGain * master);
-            if (m_KarnaBgStream)  SDL_SetAudioStreamGain(m_KarnaBgStream,  m_KarnaGain * master);
-            if (m_ArjunaBgStream) SDL_SetAudioStreamGain(m_ArjunaBgStream, m_ArjunaGain * master);
+            if (m_BgmStream)      SDL_SetAudioStreamGain(m_BgmStream, m_StoryMuteBgm ? 0.0f : (m_BgmGain * master));
+            if (m_KarnaBgStream)  SDL_SetAudioStreamGain(m_KarnaBgStream, m_StoryMuteBgm ? 0.0f : (m_KarnaGain * master));
+            if (m_ArjunaBgStream) SDL_SetAudioStreamGain(m_ArjunaBgStream, m_StoryMuteBgm ? 0.0f : (m_ArjunaGain * master));
         }
 
         void PlayBuffer(const std::vector<float>& src, float volume)

@@ -128,6 +128,14 @@ namespace Ashburn
             return tex.LoadFromFile(basePath + ".jpg") || tex.LoadFromFile(basePath + ".jpeg") || tex.LoadFromFile(basePath + ".png");
         };
         m_HasKurukshetraBg = loadAnyExt(m_KurukshetraBg, "Assets/Textures/Arenas/kurukshetra_bg");
+        m_HasRangabhoomiBg = loadAnyExt(m_RangabhoomiBg, "Assets/Textures/Arenas/rangabhoomi_bg");
+        for (int i = 0; i < 8; ++i)
+        {
+            std::string p = "Assets/Textures/Story/ch1_p" + std::to_string(i + 1) + ".png";
+            m_HasStoryPanel[i] = m_StoryPanels[i].LoadFromFile(p, true);
+        }
+        m_HasHastinapurAerialTex = m_HastinapurAerialTex.LoadFromFile("Assets/Textures/Story/ch1_hastinapur_aerial.png", true);
+        m_HasArjunChantTex = m_ArjunChantTex.LoadFromFile("Assets/Textures/Story/ch1_arjun_chant.png", true);
 
         LoadCharacterSprites(m_ArjunaSprites, "Assets/Textures/Characters/Arjuna");
         LoadCharacterSprites(m_KarnaSprites,  "Assets/Textures/Characters/Karna");
@@ -274,12 +282,17 @@ namespace Ashburn
             float w = static_cast<float>(m_ScreenWidth), h = static_cast<float>(m_ScreenHeight), cx = w * 0.5f;
             if (m_Screen == GameScreen::TitleMenu)
             {
-                for (int i = 0; i < 4; ++i)
+                for (int i = 0; i < 5; ++i)
                 {
-                    float bw = 320.0f, bh = 42.0f, bx = cx - bw * 0.5f, by = h * 0.42f + i * 56.0f;
+                    float bw = 320.0f, bh = 42.0f, bx = cx - bw * 0.5f, by = h * 0.38f + i * 52.0f;
                     if (tapX >= bx - 16.0f && tapX <= bx + bw + 16.0f && tapY >= by - 6.0f && tapY <= by + bh + 6.0f)
                     { m_MenuCursor = i; pConfirm = true; break; }
                 }
+            }
+            else if (m_Screen == GameScreen::StoryCutscene)
+            {
+                if (tapX >= w - 170.0f && tapY <= 64.0f) pBack = true;
+                else pConfirm = true;
             }
             else if (m_Screen == GameScreen::PreFightSetup)
             {
@@ -312,20 +325,36 @@ namespace Ashburn
 
         if (m_Screen == GameScreen::TitleMenu)
         {
-            if (pUp)   { m_MenuCursor = (m_MenuCursor + 3) % 4; m_Sound.Play(SoundId::SwingLight, 0.50f); }
-            if (pDown) { m_MenuCursor = (m_MenuCursor + 1) % 4; m_Sound.Play(SoundId::SwingLight, 0.50f); }
+            if (pUp)   { m_MenuCursor = (m_MenuCursor + 4) % 5; m_Sound.Play(SoundId::SwingLight, 0.50f); }
+            if (pDown) { m_MenuCursor = (m_MenuCursor + 1) % 5; m_Sound.Play(SoundId::SwingLight, 0.50f); }
             if (pConfirm)
             {
                 m_Sound.Play(SoundId::SwordWrap, 0.80f);
-                if (m_MenuCursor == 0)      { m_Screen = GameScreen::PreFightSetup; m_SetupCursor = 0; }
-                else if (m_MenuCursor == 1) { m_Screen = GameScreen::ControlsOverlay; }
-                else if (m_MenuCursor == 2) { m_Screen = GameScreen::AudioSettings; m_AudioCursor = 0; }
-                else if (m_MenuCursor == 3)
+                if (m_MenuCursor == 0)      { StartStoryChapter(1); }
+                else if (m_MenuCursor == 1) { m_IsStoryMode = false; m_Screen = GameScreen::PreFightSetup; m_SetupCursor = 0; }
+                else if (m_MenuCursor == 2) { m_Screen = GameScreen::ControlsOverlay; }
+                else if (m_MenuCursor == 3) { m_Screen = GameScreen::AudioSettings; m_AudioCursor = 0; }
+                else if (m_MenuCursor == 4)
                 {
                     SDL_Event quitEvent{};
                     quitEvent.type = SDL_EVENT_QUIT;
                     SDL_PushEvent(&quitEvent);
                 }
+            }
+        }
+        else if (m_Screen == GameScreen::StoryCutscene)
+        {
+            if (pBack)
+            {
+                m_Sound.StopVoice();
+                m_Sound.StopStoryCrowd();
+                m_Sound.SetStoryMuteBgm(false);
+                m_Screen = GameScreen::PreFightSetup;
+                m_SetupCursor = 0;
+            }
+            else if (pConfirm)
+            {
+                AdvanceStoryPanel(false);
             }
         }
         else if (m_Screen == GameScreen::PreFightSetup)
@@ -1174,14 +1203,16 @@ namespace Ashburn
     void Renderer::DrawChapterBackdrop()
     {
         float w = static_cast<float>(m_ScreenWidth), h = static_cast<float>(m_ScreenHeight), tSec = m_SimTimeSeconds;
-        if (m_HasKurukshetraBg)
+        const bool useRangabhoomi = (m_IsStoryMode && m_StoryChapter == 1 && m_HasRangabhoomiBg);
+        const Texture& activeArenaBg = useRangabhoomi ? m_RangabhoomiBg : m_KurukshetraBg;
+        if (useRangabhoomi || m_HasKurukshetraBg)
         {
             float zoomNorm = glm::clamp((m_CamZ - 5.10f) / 10.70f, 0.0f, 1.0f);
             float bgScale = glm::mix(1.24f, 1.06f, zoomNorm), bgW = w * bgScale, bgH = h * bgScale;
             float bgX = glm::clamp((w - bgW) * 0.5f - m_CamX * (w * 0.012f), w - bgW, 0.0f);
             float bgY = glm::clamp((h - bgH) * 0.5f, h - bgH, 0.0f);
             m_SpriteRenderer.Begin(m_ScreenWidth, m_ScreenHeight);
-            m_SpriteRenderer.DrawTexture(m_KurukshetraBg, bgX, bgY, bgW, bgH);
+            m_SpriteRenderer.DrawTexture(activeArenaBg, bgX, bgY, bgW, bgH);
             m_SpriteRenderer.End();
 
             m_Hud.Begin(m_ScreenWidth, m_ScreenHeight);
@@ -1318,8 +1349,15 @@ namespace Ashburn
 #ifdef __EMSCRIPTEN__
             EM_ASM({ if (window.setMobileOverlayState) window.setMobileOverlayState(0, 0, 0); });
 #endif
-            DrawJaggedGround(viewProj);
-            DrawMenuUI();
+            if (m_Screen == GameScreen::StoryCutscene)
+            {
+                DrawStoryCutsceneUI();
+            }
+            else
+            {
+                DrawJaggedGround(viewProj);
+                DrawMenuUI();
+            }
         }
     
     }
@@ -1338,11 +1376,11 @@ namespace Ashburn
             m_Hud.DrawText("MAHARATHI", cx, h * 0.15f, 64.0f, wrathGold, true);
             m_Hud.DrawText("KURUKSHETRA DUEL  -  POWERED BY ASHBURN", cx, h * 0.26f, 15.0f, goldText, true);
 
-            const char* items[4] = { "START DUEL", "CONTROLS", "AUDIO SETTINGS", "EXIT" };
-            for (int i = 0; i < 4; ++i)
+            const char* items[5] = { "PLAY CAMPAIGN", "START DUEL", "CONTROLS", "AUDIO SETTINGS", "EXIT" };
+            for (int i = 0; i < 5; ++i)
             {
                 bool sel = (i == m_MenuCursor);
-                float bw = 320.0f, bh = 42.0f, bx = cx - bw * 0.5f, by = h * 0.42f + i * 56.0f;
+                float bw = 320.0f, bh = 42.0f, bx = cx - bw * 0.5f, by = h * 0.38f + i * 52.0f;
                 m_Hud.DrawSlantedBar(bx - 3.0f, by - 2.0f, bw + 6.0f, bh + 4.0f, 12.0f, 12.0f, sel ? energyCyan : goldTrim);
                 m_Hud.DrawSlantedBar(bx, by, bw, bh, 12.0f, 12.0f, obsidian);
                 m_Hud.DrawText(items[i], cx, by + 11.0f, 20.0f, sel ? energyCyan : goldText, true);
@@ -1665,4 +1703,467 @@ m_Hud.DrawText(m_PlayerIsArjuna ? pName : "ARJUNA", leftBarX + 12.0f, 26.0f, 18.
         m_SpriteSilShader.Destroy();
         m_Initialized = false;
     }
-} // <--- This closes namespace Ashburn at the very end of the file
+
+    namespace
+    {
+        struct StoryBeatDef
+        {
+            const char* Title;
+            const char* Speaker;
+            const char* Text;
+            const char* VoicePath;
+            int ThemeId;
+            float DurationSec;
+        };
+
+        constexpr StoryBeatDef kChapter1Beats[6] = {
+            {
+                "HASTINAPUR & THE RANGABHOOMI",
+                "SANJAYA",
+                "Hastinapur gleams in pride, yet the arena roars for one name alone: Arjuna! Arjuna! Arjuna!",
+                "Assets/Audio/Story/ch1_01.wav",
+                1,
+                16.0f
+            },
+            {
+                "THE CHANT ECHOES",
+                "SANJAYA",
+                "Every banner in the royal gallery rises as Arjuna steps onto the sands with unmatched poise.",
+                "Assets/Audio/Story/ch1_02.wav",
+                1,
+                11.0f
+            },
+            {
+                "THE UNINVITED RIVAL",
+                "SANJAYA",
+                "Then the roar falters - Karna enters unannounced, carrying solar fire in his gaze.",
+                "Assets/Audio/Story/ch1_03.wav",
+                3,
+                10.0f
+            },
+            {
+                "WORDS LIKE STEEL",
+                "SANJAYA",
+                "Challenge and counter-challenge strike harder than iron before a single blade is drawn.",
+                "Assets/Audio/Story/ch1_04.wav",
+                2,
+                19.0f
+            },
+            {
+                "DURYODHANA'S DECREE",
+                "SANJAYA",
+                "Crowned ruler of Anga in the heat of the moment, Karna stands ready to claim his duel.",
+                "Assets/Audio/Story/ch1_05.wav",
+                1,
+                19.0f
+            },
+            {
+                "FIRST BLOOD AT KURUKSHETRA",
+                "SANJAYA",
+                "Two destinies lock eyes under the open sky - the Rangabhoomi duel is about to begin.",
+                "Assets/Audio/Story/ch1_06.wav",
+                3,
+                30.0f
+            }
+        };
+
+        constexpr int kChapter1BeatCount = 6;
+        float s_BeatElapsed = 0.0f;
+        int s_LastSubShotKey = -999;
+        float s_SubShotStartTime = 0.0f;
+        Uint64 s_LastStoryTick = 0;
+
+        void DrawFlowerShower(HudRenderer& hud, float w, float h, float timeSec, int count, float alphaScale)
+        {
+            const glm::vec4 palette[4] = {
+                glm::vec4(1.00f, 0.72f, 0.14f, 0.85f * alphaScale), // marigold gold
+                glm::vec4(0.98f, 0.42f, 0.12f, 0.82f * alphaScale), // saffron orange
+                glm::vec4(0.92f, 0.18f, 0.28f, 0.78f * alphaScale), // rose crimson
+                glm::vec4(1.00f, 0.90f, 0.55f, 0.75f * alphaScale)  // soft jasmine
+            };
+
+            for (int i = 0; i < count; ++i)
+            {
+                float seed = static_cast<float>(i) * 1.6180339f;
+                float speedY = 65.0f + std::fmod(seed * 47.0f, 75.0f);
+                float baseX = std::fmod(seed * 317.0f, w);
+                float startOffset = std::fmod(seed * 193.0f, h + 120.0f);
+                float py = std::fmod(startOffset + timeSec * speedY, h + 120.0f) - 60.0f;
+                float sway = std::sin(timeSec * (1.8f + std::fmod(seed, 1.5f)) + seed * 6.0f) * 34.0f;
+                float px = baseX + sway;
+
+                float pw = 9.0f + std::fmod(seed * 11.0f, 7.0f);
+                float ph = 5.0f + std::fmod(seed * 7.0f, 5.0f);
+                float slant = std::sin(timeSec * 3.0f + seed * 4.0f) * 6.0f;
+                hud.DrawSlantedBar(px, py, pw, ph, slant, -slant, palette[i % 4]);
+            }
+        }
+
+        void DrawEmbers(HudRenderer& hud, float w, float h, float timeSec, int count)
+        {
+            for (int i = 0; i < count; ++i)
+            {
+                float seed = static_cast<float>(i) * 2.173f;
+                float speedY = 42.0f + std::fmod(seed * 39.0f, 58.0f);
+                float baseX = std::fmod(seed * 409.0f, w);
+                float startOffset = std::fmod(seed * 251.0f, h + 80.0f);
+                float py = h + 40.0f - std::fmod(startOffset + timeSec * speedY, h + 80.0f);
+                float px = baseX + std::sin(timeSec * 2.2f + seed * 5.0f) * 24.0f;
+                float sz = 3.0f + std::fmod(seed * 5.0f, 4.0f);
+                float glow = 0.45f + 0.45f * std::sin(timeSec * 5.0f + seed * 9.0f);
+                hud.DrawRect(px, py, sz, sz, glm::vec4(1.0f, 0.58f, 0.14f, glow * 0.78f));
+            }
+        }
+
+        void DrawThunderEffect(HudRenderer& hud, float w, float h, float timeSec, float cycleSec, float triggerOffset, bool warmGold)
+        {
+            float local = std::fmod(timeSec + triggerOffset, cycleSec);
+            if (local > 0.42f) return;
+
+            // Double-flicker thunder flash
+            float flash = 0.0f;
+            if (local < 0.09f)                       flash = 1.0f - (local / 0.09f);
+            else if (local > 0.14f && local < 0.34f) flash = (1.0f - ((local - 0.14f) / 0.20f)) * 0.75f;
+
+            if (flash <= 0.01f) return;
+
+            glm::vec4 skyTint = warmGold
+                ? glm::vec4(1.00f, 0.88f, 0.55f, flash * 0.28f)
+                : glm::vec4(0.75f, 0.90f, 1.00f, flash * 0.30f);
+            hud.DrawRect(0.0f, 0.0f, w, h, skyTint);
+
+            // Stylized jagged lightning bolt from top sky
+            int strikeIdx = static_cast<int>((timeSec + triggerOffset) / cycleSec);
+            float boltX = w * (0.20f + std::fmod(static_cast<float>(strikeIdx) * 0.37f, 0.60f));
+            float boltY = 52.0f;
+            float segH = (h * 0.52f) / 5.0f;
+            glm::vec4 coreColor(0.96f, 0.98f, 1.00f, flash * 0.92f);
+            glm::vec4 glowColor = warmGold
+                ? glm::vec4(1.00f, 0.76f, 0.24f, flash * 0.45f)
+                : glm::vec4(0.35f, 0.78f, 1.00f, flash * 0.48f);
+
+            for (int s = 0; s < 5; ++s)
+            {
+                float dir = ((s + strikeIdx) % 2 == 0) ? 1.0f : -1.0f;
+                float slant = dir * (22.0f + s * 6.0f);
+                hud.DrawSlantedBar(boltX - 5.0f, boltY, 14.0f - s * 1.5f, segH + 4.0f, slant, slant, glowColor);
+                hud.DrawSlantedBar(boltX, boltY, 5.0f - s * 0.5f, segH + 2.0f, slant, slant, coreColor);
+                boltX += slant * 0.65f;
+                boltY += segH;
+            }
+        }
+    }
+
+    void Renderer::StartStoryChapter(int chapter)
+    {
+        m_StoryChapter = (chapter > 0) ? chapter : 1;
+        m_IsStoryMode = true;
+        m_StoryPanelIdx = 0;
+        m_StoryTypeTimer = 0.0f;
+        m_StoryPanelAnim = 0.0f;
+        s_BeatElapsed = 0.0f;
+        s_LastSubShotKey = -999;
+        s_SubShotStartTime = 0.0f;
+        s_LastStoryTick = SDL_GetTicks();
+
+        m_Sound.SetStoryMuteBgm(true);
+        m_Sound.StartStoryCrowd("Assets/Audio/Story/arena_crowd.wav", 0.08f);
+        m_Sound.PlayVoiceFile(kChapter1Beats[0].VoicePath);
+        m_Screen = GameScreen::StoryCutscene;
+    }
+
+    void Renderer::AdvanceStoryPanel(bool forceAdvance)
+    {
+        (void)forceAdvance;
+        if (m_StoryChapter != 1)
+        {
+            m_Sound.StopVoice();
+            m_Sound.StopStoryCrowd();
+            m_Sound.SetStoryMuteBgm(false);
+            m_Screen = GameScreen::PreFightSetup;
+            m_SetupCursor = 0;
+            return;
+        }
+
+        if (m_StoryPanelIdx + 1 < kChapter1BeatCount)
+        {
+            m_StoryPanelIdx++;
+            m_StoryTypeTimer = 0.0f;
+            m_StoryPanelAnim = 0.0f;
+            s_BeatElapsed = 0.0f;
+            s_LastSubShotKey = -999;
+            s_SubShotStartTime = 0.0f;
+            s_LastStoryTick = SDL_GetTicks();
+            m_Sound.PlayVoiceFile(kChapter1Beats[m_StoryPanelIdx].VoicePath);
+        }
+        else
+        {
+            m_Sound.StopVoice();
+            m_Sound.StopStoryCrowd();
+            m_Sound.SetStoryMuteBgm(false);
+            m_Screen = GameScreen::PreFightSetup;
+            m_SetupCursor = 0;
+        }
+    }
+
+    void Renderer::DrawStoryCutsceneUI()
+    {
+        const float w = static_cast<float>(m_ScreenWidth);
+        const float h = static_cast<float>(m_ScreenHeight);
+
+        int beatIdx = std::max(0, std::min(m_StoryPanelIdx, kChapter1BeatCount - 1));
+        const StoryBeatDef& beat = kChapter1Beats[beatIdx];
+
+        Uint64 nowTick = SDL_GetTicks();
+        float dt = (s_LastStoryTick > 0 && nowTick >= s_LastStoryTick)
+            ? (static_cast<float>(nowTick - s_LastStoryTick) * 0.001f)
+            : (1.0f / 60.0f);
+        s_LastStoryTick = nowTick;
+        if (dt > 0.05f) dt = 0.05f;
+
+        s_BeatElapsed += dt;
+        m_StoryTypeTimer += dt;
+        float t = s_BeatElapsed;
+        bool voicePlaying = m_Sound.IsVoicePlaying();
+
+        // Auto-advance timed cleanly to each dialogue's exact duration (+0.35s breath)
+        if (t >= beat.DurationSec + 0.35f)
+        {
+            AdvanceStoryPanel(true);
+            return;
+        }
+
+        int activeImg = std::min(7, beatIdx + 1);
+        bool useCustomOpeningTex = false;
+        const Texture* customTexPtr = nullptr;
+        int subShotKey = beatIdx * 10;
+
+        if (beatIdx == 0)
+        {
+            // 16s total: 0-4.5s Hastinapur aerial glide, 4.5-16s Arjun crowd chant
+            if (t < 4.5f && m_HasHastinapurAerialTex)
+            {
+                useCustomOpeningTex = true;
+                customTexPtr = &m_HastinapurAerialTex;
+                subShotKey = 1;
+            }
+            else if (m_HasArjunChantTex)
+            {
+                useCustomOpeningTex = true;
+                customTexPtr = &m_ArjunChantTex;
+                subShotKey = 2;
+            }
+            else
+            {
+                activeImg = 0;
+                subShotKey = 0;
+            }
+        }
+        else if (beatIdx == 1)
+        {
+            // 11s total: 0-5.5s p2, 5.5-11s p3
+            activeImg = (t < 5.5f) ? 1 : 2;
+            subShotKey = (t < 5.5f) ? 10 : 11;
+        }
+        else if (beatIdx == 2)
+        {
+            // 10s total: p4 Karna's dramatic arrival
+            activeImg = 3;
+            subShotKey = 20;
+        }
+        else if (beatIdx == 3)
+        {
+            // 19s total: Arjuna taunting Karna -> back-and-forth between Arjuna (p5) and tight zoom on Karna (p4)
+            // Keeps Duryodhana holding the crown strictly out of this beat
+            int step = static_cast<int>(std::floor(t / 4.75f)) % 2;
+            activeImg = (step == 0) ? 4 : 3;
+            subShotKey = 30 + step;
+        }
+        else if (beatIdx == 4)
+        {
+            // 19s total: Duryodhana's coronation decree (p6 -> p7)
+            activeImg = (t < 9.5f) ? 5 : 6;
+            subShotKey = (t < 9.5f) ? 40 : 41;
+        }
+        else
+        {
+            // 30s total: smooth climactic standoff on p8 (no abrupt stuttery cut)
+            activeImg = 7;
+            subShotKey = 50;
+        }
+
+        if (subShotKey != s_LastSubShotKey)
+        {
+            s_LastSubShotKey = subShotKey;
+            s_SubShotStartTime = t;
+        }
+        float subTime = std::max(0.0f, t - s_SubShotStartTime);
+
+        // Balanced crowd bed: audible ambience that ducks cleanly under Hindi voiceovers
+        float crowdTarget = 0.14f;
+        if (subShotKey == 1)                        crowdTarget = 0.10f;
+        else if (subShotKey == 2 || activeImg == 1) crowdTarget = 0.20f;
+        else if (activeImg == 2 || activeImg == 3)  crowdTarget = 0.08f;
+        if (voicePlaying)                           crowdTarget *= 0.45f;
+        m_Sound.SetStoryCrowdGain(crowdTarget);
+
+        // Smooth, stutter-free cinematic camera choreography
+        float scale = 1.06f;
+        float panX = 0.0f;
+        float panY = 0.0f;
+        float flashAlpha = 0.0f;
+        glm::vec4 flashColor(1.0f, 0.88f, 0.45f, 1.0f);
+
+        if (subShotKey == 1)
+        {
+            // Sweeping aerial glide over Hastinapur
+            scale = 1.04f + std::min(0.12f, subTime * 0.025f);
+            panX = -38.0f + std::min(76.0f, subTime * 16.0f);
+            panY = 12.0f - std::min(24.0f, subTime * 5.0f);
+        }
+        else if (subShotKey == 2)
+        {
+            // Impact snap-zoom + golden flash for ARJUN! crowd chant
+            float snap = std::max(0.0f, 1.0f - subTime * 4.0f);
+            scale = 1.08f + snap * 0.10f + std::min(0.12f, subTime * 0.012f);
+            panX = std::sin(subTime * 1.4f) * 14.0f;
+            panY = std::sin(subTime * 1.8f) * 6.0f;
+            flashAlpha = snap * 0.30f;
+            flashColor = glm::vec4(1.0f, 0.82f, 0.30f, 1.0f);
+        }
+        else if (subShotKey == 10 || subShotKey == 11)
+        {
+            // Heroic push-in & lateral drift
+            float dir = (subShotKey == 10) ? 1.0f : -1.0f;
+            scale = 1.05f + std::min(0.14f, subTime * 0.024f);
+            panX = dir * (-24.0f + std::min(48.0f, subTime * 8.5f));
+            panY = std::sin(subTime * 1.2f) * 5.0f;
+        }
+        else if (subShotKey == 20)
+        {
+            // Karna's arrival: intense solar zoom-in
+            float snap = std::max(0.0f, 1.0f - subTime * 3.2f);
+            scale = 1.06f + std::min(0.18f, subTime * 0.018f);
+            panX = std::sin(subTime * 0.9f) * 10.0f;
+            panY = 12.0f - std::min(24.0f, subTime * 2.4f);
+            flashAlpha = snap * 0.28f;
+            flashColor = glm::vec4(1.0f, 0.38f, 0.12f, 1.0f);
+        }
+        else if (subShotKey == 30)
+        {
+            // Arjuna's taunt: crisp push-in from left
+            float snap = std::max(0.0f, 1.0f - subTime * 4.5f);
+            scale = 1.08f + snap * 0.06f + std::min(0.10f, subTime * 0.020f);
+            panX = -20.0f + std::min(40.0f, subTime * 8.0f);
+            panY = std::cos(subTime * 1.4f) * 4.0f;
+            flashAlpha = snap * 0.16f;
+            flashColor = glm::vec4(0.35f, 0.85f, 1.0f, 1.0f);
+        }
+        else if (subShotKey == 31)
+        {
+            // Karna reaction: tight dramatic zoom-in on Karna's face/stance
+            float snap = std::max(0.0f, 1.0f - subTime * 4.5f);
+            scale = 1.18f + snap * 0.08f + std::min(0.14f, subTime * 0.028f);
+            panX = 14.0f - std::min(28.0f, subTime * 5.5f);
+            panY = -10.0f + std::sin(subTime * 1.2f) * 4.0f;
+            flashAlpha = snap * 0.20f;
+            flashColor = glm::vec4(1.0f, 0.48f, 0.14f, 1.0f);
+        }
+        else if (subShotKey == 40 || subShotKey == 41)
+        {
+            // Regal coronation decree: steady majestic zoom + golden flash
+            float snap = std::max(0.0f, 1.0f - subTime * 3.0f);
+            scale = 1.05f + std::min(0.15f, subTime * 0.015f);
+            panX = (subShotKey == 40 ? -1.0f : 1.0f) * (24.0f - std::min(48.0f, subTime * 5.0f));
+            panY = -6.0f + std::sin(subTime * 0.8f) * 6.0f;
+            flashAlpha = snap * 0.24f;
+            flashColor = glm::vec4(1.0f, 0.78f, 0.20f, 1.0f);
+        }
+        else
+        {
+            // 30s finale: butter-smooth, stutter-free epic push-in + gentle breathing drift
+            float snap = std::max(0.0f, 1.0f - subTime * 2.5f);
+            scale = 1.04f + std::min(0.20f, subTime * 0.0065f);
+            panX = std::sin(subTime * 0.45f) * 20.0f;
+            panY = std::cos(subTime * 0.35f) * 10.0f;
+            flashAlpha = snap * 0.22f;
+            flashColor = glm::vec4(0.95f, 0.28f, 0.16f, 1.0f);
+        }
+
+        const bool hasCustom = (useCustomOpeningTex && customTexPtr != nullptr);
+        const bool canDrawCustom = hasCustom && (
+            (customTexPtr == &m_HastinapurAerialTex && m_HasHastinapurAerialTex) ||
+            (customTexPtr == &m_ArjunChantTex && m_HasArjunChantTex)
+        );
+        const bool canDrawPanel = !hasCustom && (activeImg >= 0 && activeImg < 8) && m_HasStoryPanel[activeImg];
+
+        if (canDrawCustom || canDrawPanel)
+        {
+            const Texture& texToDraw = canDrawCustom ? *customTexPtr : m_StoryPanels[activeImg];
+            float drawW = w * scale;
+            float drawH = h * scale;
+            float drawX = (w - drawW) * 0.5f + panX;
+            float drawY = (h - drawH) * 0.5f + panY;
+
+            m_SpriteRenderer.Begin(m_ScreenWidth, m_ScreenHeight);
+            m_SpriteRenderer.DrawTexture(texToDraw, drawX, drawY, drawW, drawH, glm::vec4(1.0f));
+            m_SpriteRenderer.End();
+        }
+
+        m_Hud.Begin(m_ScreenWidth, m_ScreenHeight);
+
+        // Atmospheric particles: flowerings on celebratory/royal beats, embers & thunder on dramatic beats
+        if (subShotKey == 2)
+            DrawFlowerShower(m_Hud, w, h, t, 42, 1.0f);
+        else if (beatIdx == 1)
+            DrawFlowerShower(m_Hud, w, h, t, 30, 0.85f);
+        else if (beatIdx == 4)
+            DrawFlowerShower(m_Hud, w, h, t, 36, 0.95f);
+
+        if (beatIdx == 2)
+        {
+            DrawEmbers(m_Hud, w, h, t, 26);
+            DrawThunderEffect(m_Hud, w, h, t, 4.2f, 3.6f, true);
+        }
+        else if (beatIdx == 3)
+        {
+            DrawThunderEffect(m_Hud, w, h, t, 4.75f, 0.2f, false);
+        }
+        else if (beatIdx == 5)
+        {
+            DrawEmbers(m_Hud, w, h, t, 38);
+            DrawThunderEffect(m_Hud, w, h, t, 6.5f, 4.5f, false);
+        }
+
+        if (flashAlpha > 0.01f)
+        {
+            m_Hud.DrawRect(0.0f, 0.0f, w, h, glm::vec4(flashColor.r, flashColor.g, flashColor.b, std::min(0.75f, flashAlpha)));
+        }
+
+        // Smooth shot-entry fade-in for cinematic transitions
+        if (subTime < 0.30f)
+        {
+            float fade = (1.0f - (subTime / 0.30f)) * 0.55f;
+            m_Hud.DrawRect(0.0f, 0.0f, w, h, glm::vec4(0.0f, 0.0f, 0.0f, fade));
+        }
+
+        // Sleek widescreen cinema letterbox bars
+        const float barH = 54.0f;
+        m_Hud.DrawRect(0.0f, 0.0f, w, barH, glm::vec4(0.02f, 0.015f, 0.015f, 0.94f));
+        m_Hud.DrawRect(0.0f, h - barH, w, barH, glm::vec4(0.02f, 0.015f, 0.015f, 0.94f));
+
+        glm::vec4 goldLeaf(0.95f, 0.76f, 0.24f, 1.0f);
+        glm::vec4 inkBlack(0.03f, 0.02f, 0.02f, 0.92f);
+        glm::vec4 ivoryPaper(0.98f, 0.94f, 0.84f, 1.0f);
+
+        m_Hud.DrawSlantedBar(20.0f, 10.0f, 410.0f, 34.0f, 0.0f, 14.0f, goldLeaf);
+        m_Hud.DrawSlantedBar(23.0f, 13.0f, 402.0f, 28.0f, 0.0f, 12.0f, inkBlack);
+        m_Hud.DrawText(std::string(beat.Title) + "  (" + std::to_string(beatIdx + 1) + "/" + std::to_string(kChapter1BeatCount) + ")", 38.0f, 20.0f, 14.0f, goldLeaf, false);
+
+        m_Hud.DrawSlantedBar(w - 160.0f, 10.0f, 140.0f, 34.0f, 14.0f, 0.0f, goldLeaf);
+        m_Hud.DrawSlantedBar(w - 157.0f, 13.0f, 134.0f, 28.0f, 12.0f, 0.0f, inkBlack);
+        m_Hud.DrawText("SKIP >>", w - 90.0f, 20.0f, 14.0f, ivoryPaper, true);
+
+        m_Hud.End();
+    }
+}
